@@ -11,7 +11,13 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        //
+        $middleware->redirectGuestsTo('/login');
+        $middleware->redirectUsersTo('/dashboard');
+        $middleware->validateCsrfTokens(except: ['payments/midtrans/notification']);
+        $middleware->alias([
+            'vendor' => \App\Http\Middleware\VendorMiddleware::class,
+            'client' => \App\Http\Middleware\ClientMiddleware::class,
+        ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {
         //

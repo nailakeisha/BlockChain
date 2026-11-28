@@ -21,6 +21,23 @@ Laravel is a web application framework with expressive, elegant syntax. We belie
 
 Laravel is accessible, powerful, and provides tools required for large, robust applications.
 
+## SEPAKAT contract flow
+
+The contract editor uses the existing `contracts.client_id` and `contracts.vendor_id` relationships. Contract documents are browser-printable previews; they do not represent a digital signature or legal review. Payment checkout is enabled only for approved or awaiting-payment contracts and uses Midtrans Snap.
+
+For an isolated local database, first verify `.env` points to that local database (not Supabase), then apply its migrations before using payments:
+
+```powershell
+php artisan migrate
+php artisan db:seed --class=DemoVendorSeeder
+```
+
+The demo seeder is restricted to `local` and `testing`. Do not run migrations or seeders against Supabase unless the target database and changes have been reviewed and explicitly approved. Add `MIDTRANS_SERVER_KEY` to the local `.env` to test checkout against the sandbox; never commit or share the key. Configure Midtrans notifications to call `/payments/midtrans/notification`.
+
+Run the application checks with `php artisan test` and build frontend assets with `npm run build`.
+
+New accounts choose either the `client` or `vendor` role during registration. Sign-in requires the account's stored role; existing `admin` accounts can choose Admin at login. The account pages use the existing `users` fields. Verification uploads keep the existing status at `pending` until an external review process updates it; automatic OSS/KYC checks are not implemented. Profile images, branch records, and server-side notification preferences have no fields in the current schema. Regional and notification preferences are stored in the current browser only.
+
 ## Learning Laravel
 
 Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework. You can also check out [Laravel Learn](https://laravel.com/learn), where you will be guided through building a modern Laravel application.
