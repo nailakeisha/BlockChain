@@ -111,21 +111,30 @@ class ContractManagementTest extends TestCase
             'start_date' => '2026-02-01',
             'end_date' => '2027-02-01',
             'description' => 'Quarterly supply agreement.',
-        ])->assertRedirect();
+        ])->assertRedirect(route('contracts.payment', $user->contracts()->latest('contract_id')->first()));
 
         $contract = $user->contracts()->firstOrFail();
-        $this->get(route('contracts.index', ['q' => 'Kopi', 'status' => 'draft']))
+        $this->assertSame('awaiting_payment', $contract->status);
+        $this->get(route('contracts.index', ['q' => 'Kopi', 'status' => 'awaiting_payment']))
             ->assertOk()
             ->assertSee('Coffee Supply Agreement');
 
-        $this->patch(route('contracts.status', $contract), ['status' => 'active'])
+        $reviewContract = $vendor->contracts()->create([
+            'contract_code' => 'CT-2026-REVIEW-DRAFT',
+            'client_id' => $user->user_id,
+            'contract_name' => 'Reviewable Draft Agreement',
+            'status' => 'draft',
+            'total_harga' => 950000,
+        ]);
+        $this->actingAs($vendor)
+            ->patch(route('contracts.status', $reviewContract), ['status' => 'approved'])
             ->assertRedirect();
 
         $this->assertDatabaseHas('contracts', [
-            'contract_id' => $contract->contract_id,
+            'contract_id' => $reviewContract->contract_id,
             'client_id' => $user->user_id,
             'vendor_id' => $vendor->user_id,
-            'status' => 'active',
+            'status' => 'approved',
         ]);
 
         $this->assertInstanceOf(Contract::class, $user->contracts()->first());
@@ -146,7 +155,7 @@ class ContractManagementTest extends TestCase
                     ['name' => '', 'unit' => '', 'quantity' => '', 'unit_price' => ''],
                 ],
             ])
-            ->assertRedirect();
+            ->assertRedirect(route('contracts.payment', $client->contracts()->latest('contract_id')->first()));
 
         $contract = $client->contracts()->firstOrFail();
 
@@ -154,6 +163,33 @@ class ContractManagementTest extends TestCase
         $this->assertCount(2, $contract->items);
         $this->assertEquals(300000.0, $contract->items[0]['subtotal']);
         $this->assertEquals(60000.0, $contract->items[1]['subtotal']);
+    }
+
+    public function test_client_can_save_a_contract_as_a_draft_without_starting_payment(): void
+    {
+        $client = User::factory()->create();
+        $vendor = User::factory()->create(['role' => 'vendor']);
+
+        $this->actingAs($client)
+            ->get(route('contracts.create'))
+            ->assertOk()
+            ->assertSee('Create and Continue to Payment')
+            ->assertDontSee('Contract Summary')
+            ->assertDontSee('Need help with contract terms?');
+
+        $response = $this->actingAs($client)
+            ->post(route('contracts.store'), [
+                'contract_name' => 'Draft Supply Agreement',
+                'counterparty_id' => $vendor->user_id,
+                'total_harga' => 50000,
+                'intent' => 'draft',
+            ]);
+
+        $contract = $client->contracts()->firstOrFail();
+
+        $response->assertRedirect(route('contracts.show', $contract));
+        $this->assertSame('draft', $contract->status);
+        $this->assertDatabaseCount('payments', 0);
     }
 
     public function test_participant_can_preview_contract_document_but_other_users_cannot(): void
@@ -173,12 +209,33 @@ class ContractManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Printed Agreement')
             ->assertSee('Supply of office materials.')
-            ->assertSee('Print Preview')
-            ->assertSee('not a digital signature');
+            ->assertSee('Cetak / Simpan PDF')
+            ->assertSee('SHA-256 digest dari data kontrak')
+            ->assertSee('bukan tanda tangan digital')
+            ->assertDontSee('sepolia.etherscan.io/tx');
 
         $this->actingAs(User::factory()->create())
             ->get(route('contracts.document', $contract))
             ->assertNotFound();
+    }
+
+    public function test_client_cannot_change_contract_status(): void
+    {
+        $client = User::factory()->create();
+        $vendor = User::factory()->create(['role' => 'vendor']);
+        $contract = $client->contracts()->create([
+            'contract_code' => 'CT-2026-CLIENT-STATUS',
+            'vendor_id' => $vendor->user_id,
+            'contract_name' => 'Status Protected Agreement',
+            'status' => 'draft',
+            'total_harga' => 50000,
+        ]);
+
+        $this->actingAs($client)
+            ->patch(route('contracts.status', $contract), ['status' => 'approved'])
+            ->assertForbidden();
+
+        $this->assertSame('draft', $contract->fresh()->status);
     }
 
     public function test_paid_contract_document_can_be_downloaded_as_pdf(): void
@@ -197,7 +254,8 @@ class ContractManagementTest extends TestCase
         $this->actingAs($client)
             ->get(route('contracts.document.download', $contract))
             ->assertOk()
-            ->assertHeader('content-type', 'application/pdf');
+            ->assertHeader('content-type', 'application/pdf')
+            ->assertSee('%PDF', false);
     }
 
     public function test_contract_list_is_paginated(): void

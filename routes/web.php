@@ -54,15 +54,17 @@ Route::middleware('auth')->group(function () {
     Route::get('/contracts/{contract}', [ContractController::class, 'show'])->whereNumber('contract')->name('contracts.show');
     Route::get('/contracts/{contract}/edit', [ContractController::class, 'edit'])->whereNumber('contract')->name('contracts.edit');
     Route::put('/contracts/{contract}', [ContractController::class, 'update'])->whereNumber('contract')->name('contracts.update');
-    Route::patch('/contracts/{contract}/status', [ContractController::class, 'updateStatus'])->whereNumber('contract')->name('contracts.status');
     Route::post('/contracts/{contract}/payment', [PaymentController::class, 'checkout'])->whereNumber('contract')->name('contracts.payment.checkout');
     });
 });
 
 Route::middleware('auth')->group(function () {
+    Route::patch('/contracts/{contract}/status', [ContractController::class, 'updateStatus'])->whereNumber('contract')->name('contracts.status');
     Route::get('/contracts/{contract}/document', [ContractDocumentController::class, 'show'])->whereNumber('contract')->name('contracts.document');
     Route::get('/contracts/{contract}/document/download', [ContractDocumentController::class, 'download'])->whereNumber('contract')->name('contracts.document.download');
     Route::get('/contracts/{contract}/payment', [PaymentController::class, 'show'])->whereNumber('contract')->name('contracts.payment');
+    Route::get('/contracts/{contract}/payment/finish', [PaymentController::class, 'finish'])->whereNumber('contract')->name('contracts.payment.finish');
+    Route::get('/contracts/{contract}/payment/result', [PaymentController::class, 'result'])->whereNumber('contract')->name('contracts.payment.result');
 });
 
 Route::middleware(['auth', 'vendor'])->prefix('vendor')->name('vendor.')->group(function () {

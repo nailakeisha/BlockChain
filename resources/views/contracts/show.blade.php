@@ -34,13 +34,21 @@
 
         <aside class="contract-form-card status-management-card">
             <div class="form-section-heading"><span class="form-section-dot dot-green"></span><div><h2>Manage Status</h2><p>Update the current contract status.</p></div></div>
+            @if(auth()->user()->role === 'vendor')
+                @if(in_array($contract->status, ['draft','pending_review','revision'], true))
             <form method="POST" action="{{ route('contracts.status', $contract) }}" class="status-update-form">
                 @csrf
                 @method('PATCH')
-                <label class="form-field"><span>Status</span><select name="status">@foreach (\App\Models\Contract::STATUSES as $contractStatus)<option value="{{ $contractStatus }}" @selected($contract->status === $contractStatus)>{{ str_replace('_', ' ', ucfirst($contractStatus)) }}</option>@endforeach</select></label>
+                <label class="form-field"><span>Status Review</span><select name="status"><option value="approved">Setujui</option><option value="revision">Minta Revisi</option><option value="rejected">Tolak</option></select></label>
                 @error('status')<small class="field-error">{{ $message }}</small>@enderror
                 <button class="primary-button" type="submit">Update Status</button>
             </form>
+                @else
+                <div class="payment-info-note">Kontrak tidak lagi dalam status tinjauan Vendor.</div>
+                @endif
+            @else
+            <div class="payment-info-note">Status contract ditinjau oleh Vendor. Client tidak dapat mengubah status.</div>
+            @endif
             <div class="contract-created-note"><span>Created </span><time data-format-date="{{ $contract->created_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $contract->created_at->format('d M Y H:i') }}</time><span> · Last updated </span><time data-format-date="{{ $contract->updated_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $contract->updated_at->format('d M Y H:i') }}</time></div>
         </aside>
     </div>

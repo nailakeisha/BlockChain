@@ -123,6 +123,17 @@
                             <div><h2>Product Details</h2><p>Add the items covered by this agreement. Total is calculated from line items.</p></div>
                         </div>
                         <button class="secondary-button" type="button" data-add-contract-item>+ Add Product</button>
+                        @if(($catalogProducts ?? collect())->isNotEmpty())
+                            <label class="form-field" style="max-width:280px">
+                                <span>Tambah dari katalog Vendor</span>
+                                <select data-catalog-product>
+                                    <option value="">Pilih produk katalog</option>
+                                    @foreach($catalogProducts as $catalogProduct)
+                                        <option value="{{ $catalogProduct->product_id }}" data-name="{{ $catalogProduct->name }}" data-price="{{ $catalogProduct->unit_price }}" data-stock="{{ $catalogProduct->stock }}">{{ $catalogProduct->name }} · Rp {{ number_format((float) $catalogProduct->unit_price, 0, ',', '.') }}</option>
+                                    @endforeach
+                                </select>
+                            </label>
+                        @endif
                     </div>
                     <div class="contract-items" data-contract-items>
                         @foreach ($itemRows as $itemIndex => $item)
@@ -224,38 +235,31 @@
                 <section class="contract-editor-section contract-review-section" id="contract-review">
                     <div class="form-section-heading">
                         <span class="form-section-dot"></span>
-                        <div><h2>Review Contract</h2><p>Save the draft, then review the generated contract document.</p></div>
+                        <div><h2>Next Step</h2><p>
+                            @if(auth()->user()->role === 'client' && !$contract->exists)
+                                Create the contract and continue to Midtrans. The final PDF is available after payment is confirmed.
+                            @else
+                                Review the information carefully before saving this contract.
+                            @endif
+                        </p></div>
                     </div>
-                    <p class="review-disclaimer">Saving creates a draft. It does not mean the vendor has approved the agreement or that a payment has been made.</p>
+                    <p class="review-disclaimer">
+                        @if(auth()->user()->role === 'client' && !$contract->exists)
+                            The contract remains awaiting payment until Midtrans confirms a successful transaction.
+                        @else
+                            Saving a draft does not mean the contract has been approved or paid.
+                        @endif
+                    </p>
                 </section>
 
                 <div class="form-footer contract-form-footer">
                     <a class="secondary-button" href="{{ $contract->exists ? route('contracts.show', $contract) : route('contracts.index') }}">Cancel</a>
                     <button class="secondary-button" type="submit" name="intent" value="draft">Save as Draft</button>
-                    <button class="primary-button" type="submit">{{ $contract->exists ? 'Save Changes' : 'Create Contract' }}</button>
+                    <button class="primary-button" type="submit">
+                        {{ $contract->exists ? 'Save Changes' : (auth()->user()->role === 'client' ? 'Create and Continue to Payment' : 'Create Contract') }}
+                    </button>
                 </div>
             </form>
         </div>
-
-        <aside class="contract-summary-column">
-            <section class="contract-summary-card">
-                <div class="contract-summary-heading"><span><h2>Contract Summary</h2><small>{{ $contract->exists ? $contract->contract_code : 'Draft' }}</small></span><span class="status-badge status-{{ $contract->exists ? $contract->status : 'draft' }}">{{ $contract->exists ? str_replace('_', ' ', ucfirst($contract->status)) : 'Draft' }}</span></div>
-                <dl class="contract-summary-details">
-                    <div><dt>{{ ucfirst($counterpartyRole) }} Partner</dt><dd data-summary-vendor>{{ $selectedVendor?->business_name ?: $selectedVendor?->user_name ?: 'Select a '. $counterpartyRole }}</dd></div>
-                    <div><dt>Agreement Period</dt><dd data-summary-period>{{ $contract->start_date?->format('d M Y') ?? 'Start date' }} – {{ $contract->end_date?->format('d M Y') ?? 'End date' }}</dd></div>
-                    <div><dt>Payment Type</dt><dd data-summary-payment>{{ str_replace('_', ' ', ucfirst(old('payment_scheme', $contract->payment_scheme ?? 'full_payment'))) }}</dd></div>
-                </dl>
-                <div class="contract-summary-total">
-                    <small>Total Contract Value</small>
-                    <strong data-summary-total>Rp {{ number_format((float) old('total_harga', $contract->total_harga ?? 0), 0, ',', '.') }}</strong>
-                </div>
-                <p class="contract-summary-disclaimer">This is a draft preview. It is not a signed document.</p>
-            </section>
-            <section class="contract-help-card">
-                <strong>Need help with contract terms?</strong>
-                <p>Review all delivery and payment conditions with your business partner before approval.</p>
-                <a href="{{ route('contracts.index') }}">Back to My Contracts →</a>
-            </section>
-        </aside>
     </div>
 @endsection

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Contract;
 use App\Models\User;
+use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -63,12 +64,16 @@ class ContractController extends Controller
             && $counterparties->contains(fn (User $counterparty): bool => (string) $counterparty->user_id === (string) $requestedVendorId)
                 ? (string) $requestedVendorId
                 : null;
+        $catalogProducts = $selectedCounterpartyId
+            ? Product::query()->where('vendor_id', $selectedCounterpartyId)->where('status', 'active')->where('stock', '>', 0)->orderBy('name')->get()
+            : collect();
 
         return view('contracts.form', [
             'contract' => new Contract,
             'counterparties' => $counterparties,
             'counterpartyRole' => $user->role === 'vendor' ? 'client' : 'vendor',
             'selectedCounterpartyId' => $selectedCounterpartyId,
+            'catalogProducts' => $catalogProducts,
         ]);
     }
 
@@ -81,9 +86,21 @@ class ContractController extends Controller
         unset($data['counterparty_id']);
         $data[$user->role === 'vendor' ? 'client_id' : 'vendor_id'] = $counterpartyId;
 
+        $saveAsDraft = $request->input('intent') === 'draft';
+        $data['status'] = $user->role === 'client' && ! $saveAsDraft
+            ? 'awaiting_payment'
+            : 'draft';
         $contract = $user->contracts()->create($data);
 
-        return redirect()->route('contracts.show', $contract)->with('success', 'Contract created successfully.');
+        $continueToPayment = $user->role === 'client' && ! $saveAsDraft;
+        $redirectRoute = $continueToPayment
+            ? 'contracts.payment'
+            : 'contracts.show';
+
+        return redirect()->route($redirectRoute, $contract)
+            ->with('success', $continueToPayment
+                ? 'Contract created. Continue to payment; the final PDF is available after payment is confirmed.'
+                : 'Contract draft saved successfully.');
     }
 
     public function show(Request $request, int $contract): View
@@ -96,12 +113,18 @@ class ContractController extends Controller
     public function edit(Request $request, int $contract): View
     {
         $user = $this->contractParticipant($request);
+        $record = $this->findForUser($user, $contract);
+        $vendorId = $user->role === 'client' ? $record->vendor_id : $record->client_id;
+        $catalogProducts = $user->role === 'client'
+            ? Product::query()->where('vendor_id', $vendorId)->where('status', 'active')->where('stock', '>', 0)->orderBy('name')->get()
+            : collect();
 
         return view('contracts.form', [
-            'contract' => $this->findForUser($user, $contract),
+            'contract' => $record,
             'counterparties' => $this->counterparties($user),
             'counterpartyRole' => $user->role === 'vendor' ? 'client' : 'vendor',
             'selectedCounterpartyId' => null,
+            'catalogProducts' => $catalogProducts,
         ]);
     }
 
@@ -121,10 +144,12 @@ class ContractController extends Controller
     public function updateStatus(Request $request, int $contract): RedirectResponse
     {
         $user = $this->contractParticipant($request);
+        abort_unless($user->role === 'vendor', 403, 'Only vendors can review contract status.');
         $data = $request->validate([
-            'status' => ['required', Rule::in(Contract::STATUSES)],
+            'status' => ['required', Rule::in(['approved', 'revision', 'rejected'])],
         ]);
         $record = $this->findForUser($user, $contract);
+        abort_unless(in_array($record->status, ['draft', 'pending_review', 'revision'], true), 409, 'Contract cannot be reviewed in its current status.');
         $record->update(['status' => $data['status']]);
 
         return back()->with('success', 'Contract status updated.');

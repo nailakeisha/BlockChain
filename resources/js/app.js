@@ -121,6 +121,34 @@ function initializeContractEditor(form) {
     };
 
     form.querySelector('[data-add-contract-item]')?.addEventListener('click', addItem);
+    if (vendorInput && window.location.pathname.endsWith('/contracts/create')) {
+        vendorInput.addEventListener('change', () => {
+            if (!vendorInput.value) return;
+            const url = new URL(window.location.href);
+            url.searchParams.set('vendor_id', vendorInput.value);
+            window.location.assign(url.toString());
+        });
+    }
+    const catalogSelect = form.querySelector('[data-catalog-product]');
+    catalogSelect?.addEventListener('change', () => {
+        const option = catalogSelect.selectedOptions[0];
+        if (!option || !option.dataset.name) return;
+
+        addItem();
+        const row = items.querySelector('[data-contract-item]:last-child');
+        if (!row) return;
+        const nameInput = row.querySelector('[name$="[name]"]');
+        const quantityInput = row.querySelector('[data-item-quantity]');
+        const priceInput = row.querySelector('[data-item-price]');
+        if (nameInput) nameInput.value = option.dataset.name;
+        if (quantityInput) {
+            quantityInput.value = '1';
+            quantityInput.max = option.dataset.stock || '';
+        }
+        if (priceInput) priceInput.value = option.dataset.price;
+        recalculateTotal();
+        applyDisplayPreferences();
+    });
     items.addEventListener('input', recalculateTotal);
     items.addEventListener('click', (event) => {
         if (event.target.closest('.item-remove-button')) {

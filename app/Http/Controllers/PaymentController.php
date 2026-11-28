@@ -14,6 +14,7 @@ use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\View\View;
+use Illuminate\Support\Facades\Schema;
 
 class PaymentController extends Controller
 {
@@ -29,11 +30,15 @@ class PaymentController extends Controller
         return view('payments.index', ['payments' => $payments]);
     }
 
-    public function show(Request $request, int $contract): View
+    public function show(Request $request, int $contract): View|RedirectResponse
     {
         $user = $this->paymentParticipant($request);
         $record = $this->findForUser($user, $contract);
         $latestPayment = $record->payments()->latest('payment_id')->first();
+        $documentHash = hash('sha256', json_encode($this->canonicalDocumentData($record), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE));
+        $blockchainRecord = Schema::hasTable('blockchain_records')
+            ? DB::table('blockchain_records')->where('contract_id', $record->contract_id)->orderByDesc('waktu')->first()
+            : null;
 
         return view('contracts.payment', [
             'contract' => $record,
@@ -43,6 +48,93 @@ class PaymentController extends Controller
                 && in_array($record->status, ['approved', 'awaiting_payment'], true)
                 && $latestPayment?->status !== 'paid',
             'midtransConfigured' => filled(config('services.midtrans.server_key')),
+            'documentHash' => $documentHash,
+            'blockchainRecord' => $blockchainRecord,
+        ]);
+    }
+
+    public function finish(Request $request, int $contract): RedirectResponse
+    {
+        $user = $this->paymentParticipant($request);
+        $record = $this->findForUser($user, $contract);
+        $latestPayment = $record->payments()->latest('payment_id')->first();
+
+        if ($latestPayment
+            && $latestPayment->status !== 'paid'
+            && is_string(config('services.midtrans.server_key'))
+            && config('services.midtrans.server_key') !== '') {
+            $endpoint = config('services.midtrans.is_production')
+                ? 'https://api.midtrans.com/v2/'.$latestPayment->order_id.'/status'
+                : 'https://api.sandbox.midtrans.com/v2/'.$latestPayment->order_id.'/status';
+
+            try {
+                $response = Http::timeout((int) config('services.midtrans.timeout', 15))
+                    ->withBasicAuth(config('services.midtrans.server_key'), '')
+                    ->acceptJson()
+                    ->get($endpoint);
+
+                if ($response->successful()) {
+                    $status = $this->paymentStatus(
+                        (string) $response->json('transaction_status', ''),
+                        $response->json('fraud_status'),
+                    );
+                    if ($status !== null) {
+                        DB::transaction(function () use ($latestPayment, $response, $record, $status): void {
+                            $resolvedStatus = $latestPayment->status === 'paid'
+                                ? 'paid'
+                                : $status;
+                            $latestPayment->update([
+                                'transaction_id' => $response->json('transaction_id') ?? $latestPayment->transaction_id,
+                                'provider_status' => $response->json('transaction_status'),
+                                'payment_type' => $response->json('payment_type') ?? $latestPayment->payment_type,
+                                'status' => $resolvedStatus,
+                                'paid_at' => $resolvedStatus === 'paid'
+                                    ? ($latestPayment->paid_at ?? now())
+                                    : $latestPayment->paid_at,
+                            ]);
+                            if ($resolvedStatus === 'paid' && in_array($record->status, ['approved', 'awaiting_payment'], true)) {
+                                $record->update(['status' => 'paid']);
+                            }
+                        });
+                    }
+                }
+            } catch (ConnectionException $exception) {
+                Log::warning('Unable to synchronize Midtrans payment from finish callback.', [
+                    'order_id' => $latestPayment->order_id,
+                    'exception' => $exception::class,
+                ]);
+            }
+        }
+
+        $record->refresh();
+
+        if (in_array($record->status, ['paid', 'completed'], true)) {
+            return redirect()->route('contracts.document', $record);
+        }
+
+        return redirect()->route('contracts.payment.result', $record);
+    }
+
+    public function result(Request $request, int $contract): View
+    {
+        $user = $this->paymentParticipant($request);
+        $record = $this->findForUser($user, $contract);
+        $payment = $record->payments()->latest('payment_id')->first();
+
+        $state = match ($payment?->status) {
+            'paid' => 'success',
+            'failed', 'refunded', 'disputed' => 'failed',
+            default => 'pending',
+        };
+
+        if ($record->status === 'paid' && $payment?->status !== 'paid') {
+            $state = 'success';
+        }
+
+        return view('contracts.payment-result', [
+            'contract' => $record,
+            'payment' => $payment,
+            'state' => $state,
         ]);
     }
 
@@ -86,6 +178,7 @@ class PaymentController extends Controller
             : 'https://app.sandbox.midtrans.com/snap/v1/transactions';
 
         try {
+            $baseUrl = rtrim($request->getSchemeAndHttpHost(), '/');
             $response = Http::timeout((int) config('services.midtrans.timeout', 15))
                 ->withBasicAuth($serverKey, '')
                 ->acceptJson()
@@ -93,6 +186,11 @@ class PaymentController extends Controller
                     'transaction_details' => [
                         'order_id' => $orderId,
                         'gross_amount' => $amount,
+                    ],
+                    'callbacks' => [
+                        'finish' => $baseUrl.'/contracts/'.$record->contract_id.'/payment/finish',
+                        'unfinish' => $baseUrl.'/contracts/'.$record->contract_id.'/payment/result',
+                        'error' => $baseUrl.'/contracts/'.$record->contract_id.'/payment/result',
                     ],
                     'customer_details' => [
                         'first_name' => $user->user_name,
@@ -210,6 +308,30 @@ class PaymentController extends Controller
     private function findForUser(User $user, int $contract): Contract
     {
         return $user->contracts()->findOrFail($contract);
+    }
+
+    private function canonicalDocumentData(Contract $contract): array
+    {
+        return [
+            'contract_code' => $contract->contract_code,
+            'contract_name' => $contract->contract_name,
+            'contract_template' => $contract->contract_template,
+            'client_id' => $contract->client_id,
+            'vendor_id' => $contract->vendor_id,
+            'total_harga' => (string) $contract->getRawOriginal('total_harga'),
+            'start_date' => $contract->start_date?->format('Y-m-d'),
+            'end_date' => $contract->end_date?->format('Y-m-d'),
+            'jadwal_kirim' => $contract->jadwal_kirim?->format('Y-m-d'),
+            'items' => $contract->items,
+            'delivery_time' => $contract->delivery_time,
+            'delivery_address' => $contract->delivery_address,
+            'delivery_notes' => $contract->delivery_notes,
+            'payment_scheme' => $contract->payment_scheme,
+            'payment_due_date' => $contract->payment_due_date?->format('Y-m-d'),
+            'syarat_bayar' => $contract->syarat_bayar,
+            'penalty_clause' => $contract->penalty_clause,
+            'description' => $contract->description,
+        ];
     }
 
     private function paymentStatus(string $transactionStatus, ?string $fraudStatus): ?string

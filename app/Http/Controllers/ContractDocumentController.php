@@ -4,8 +4,8 @@ namespace App\Http\Controllers;
 
 use Illuminate\Http\Request;
 use Illuminate\View\View;
-use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Support\Facades\DB;
 
 class ContractDocumentController extends Controller
 {
@@ -17,16 +17,18 @@ class ContractDocumentController extends Controller
         $record = $user->contracts()
             ->with(['client', 'vendor'])
             ->findOrFail($contract);
+        $documentHash = $this->documentHash($record);
+        $blockchainRecord = $this->blockchainRecord($record->contract_id);
 
         return view('contracts.document', [
             'contract' => $record,
             'client' => $record->client,
             'vendor' => $record->vendor,
             'preview' => $record->status !== 'paid' && $record->status !== 'completed',
-            'documentHash' => hash('sha256', json_encode($this->canonicalDocumentData($record), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
-            'blockchainRecord' => Schema::hasTable('blockchain_records')
-                ? \Illuminate\Support\Facades\DB::table('blockchain_records')->where('contract_id', $record->contract_id)->orderByDesc('waktu')->first()
-                : null,
+            'documentHash' => $documentHash,
+            'blockchainRecord' => $blockchainRecord,
+            'blockchainVerified' => $this->blockchainMatchesDocument($blockchainRecord, $documentHash),
+            'payment' => $record->payments()->where('status', 'paid')->latest('payment_id')->first(),
         ]);
     }
 
@@ -35,8 +37,10 @@ class ContractDocumentController extends Controller
         $user = $request->user();
         abort_unless(in_array($user->role, ['client', 'vendor'], true), 403);
         $record = $user->contracts()->with(['client', 'vendor'])->findOrFail($contract);
+        $documentHash = $this->documentHash($record);
+        $blockchainRecord = $this->blockchainRecord($record->contract_id);
 
-        abort_unless(in_array($record->status, ['paid', 'completed', 'active'], true),
+        abort_unless(in_array($record->status, ['paid', 'completed'], true),
             409,
             'Unduhan PDF tersedia setelah kontrak disetujui dan pembayaran dikonfirmasi.',
         );
@@ -45,10 +49,40 @@ class ContractDocumentController extends Controller
             'contract' => $record,
             'client' => $record->client,
             'vendor' => $record->vendor,
-            'documentHash' => hash('sha256', json_encode($this->canonicalDocumentData($record), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE)),
+            'documentHash' => $documentHash,
+            'blockchainRecord' => $blockchainRecord,
+            'blockchainVerified' => $this->blockchainMatchesDocument($blockchainRecord, $documentHash),
+            'payment' => $record->payments()->where('status', 'paid')->latest('payment_id')->first(),
         ]);
 
         return $pdf->download('Kontrak-'.$record->contract_code.'.pdf');
+    }
+
+    private function documentHash($contract): string
+    {
+        return hash('sha256', json_encode(
+            $this->canonicalDocumentData($contract),
+            JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR,
+        ));
+    }
+
+    private function blockchainRecord(int $contractId): ?object
+    {
+        return Schema::hasTable('blockchain_records')
+            ? DB::table('blockchain_records')->where('contract_id', $contractId)->orderByDesc('waktu')->first()
+            : null;
+    }
+
+    private function blockchainMatchesDocument(?object $record, string $documentHash): bool
+    {
+        $status = strtolower(trim((string) ($record->status ?? '')));
+
+        return $record !== null
+            && is_string($record->tx_hash ?? null)
+            && preg_match('/^0x[a-fA-F0-9]{64}$/', $record->tx_hash) === 1
+            && in_array($status, ['confirmed', 'success', 'successful', 'completed', 'mined'], true)
+            && is_string($record->doc_hash ?? null)
+            && hash_equals(strtolower($documentHash), strtolower(preg_replace('/^0x/i', '', $record->doc_hash)));
     }
 
     private function canonicalDocumentData($contract): array
