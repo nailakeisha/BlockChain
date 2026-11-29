@@ -16,7 +16,7 @@
         <div class="business-hero-copy">
             <div class="business-heading-line">
                 <h2>{{ $user->business_name ?: 'Nama usaha belum diisi' }}</h2>
-                <span class="status-badge verification-{{ $user->verification_status }}">{{ str_replace('_', ' ', ucfirst($user->verification_status)) }}</span>
+                <x-status-badge :status="$user->verification_status" />
             </div>
             <p>{{ $user->business_category ?: 'Kategori usaha belum diisi' }} <span aria-hidden="true">·</span> {{ ucfirst($user->role) }} account</p>
             <small>NIB {{ $user->nib ?: 'belum tersedia' }}</small>

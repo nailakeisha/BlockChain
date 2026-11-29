@@ -27,9 +27,9 @@
             <div class="contract-title-line">
                 <h1>{{ $contract->exists ? 'Edit Contract' : 'Create New Contract' }}</h1>
                 @if ($contract->exists)
-                    <span class="status-badge status-{{ $contract->status }}">{{ str_replace('_', ' ', ucfirst($contract->status)) }}</span>
+                    <x-status-badge :status="$contract->status" />
                 @else
-                    <span class="status-badge status-draft">Draft</span>
+                    <x-status-badge status="draft" />
                 @endif
             </div>
             <p>{{ $contract->exists ? 'Update your agreement details and terms.' : 'Create a business agreement with a registered vendor.' }}</p>
@@ -122,9 +122,9 @@
                             <span class="form-section-dot dot-purple"></span>
                             <div><h2>Product Details</h2><p>Add the items covered by this agreement. Total is calculated from line items.</p></div>
                         </div>
-                        <button class="secondary-button" type="button" data-add-contract-item>+ Add Product</button>
+                        <x-button type="button" variant="secondary" size="sm" data-add-contract-item>+ Tambah Produk</x-button>
                         @if(($catalogProducts ?? collect())->isNotEmpty())
-                            <label class="form-field" style="max-width:280px">
+                            <label class="form-field catalog-product-field">
                                 <span>Tambah dari katalog Vendor</span>
                                 <select data-catalog-product>
                                     <option value="">Pilih produk katalog</option>
@@ -157,7 +157,7 @@
                                     <input type="number" name="items[{{ $itemIndex }}][unit_price]" data-item-price value="{{ is_array($item) ? ($item['unit_price'] ?? '') : '' }}" min="0.01" step="0.01" placeholder="0">
                                     @if ($errors->first("items.$itemIndex.unit_price"))<small class="field-error">{{ $errors->first("items.$itemIndex.unit_price") }}</small>@endif
                                 </label>
-                                <button class="item-remove-button" type="button" aria-label="Remove product">×</button>
+                                <x-button type="button" variant="danger" size="sm" class="item-remove-button" aria-label="Hapus produk">×</x-button>
                             </div>
                         @endforeach
                     </div>
@@ -253,11 +253,11 @@
                 </section>
 
                 <div class="form-footer contract-form-footer">
-                    <a class="secondary-button" href="{{ $contract->exists ? route('contracts.show', $contract) : route('contracts.index') }}">Cancel</a>
-                    <button class="secondary-button" type="submit" name="intent" value="draft">Save as Draft</button>
-                    <button class="primary-button" type="submit">
+                    <x-button href="{{ $contract->exists ? route('contracts.show', $contract) : route('contracts.index') }}" variant="secondary">Batal</x-button>
+                    <x-button variant="secondary" type="submit" name="intent" value="draft">Simpan sebagai Draf</x-button>
+                    <x-button variant="primary" type="submit">
                         {{ $contract->exists ? 'Save Changes' : (auth()->user()->role === 'client' ? 'Create and Continue to Payment' : 'Create Contract') }}
-                    </button>
+                    </x-button>
                 </div>
             </form>
         </div>

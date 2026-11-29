@@ -48,8 +48,8 @@ class AccountPagesTest extends TestCase
         $this->get(route('business.profile'))
             ->assertOk()
             ->assertSee('Informasi Entitas Bisnis')
-            ->assertSee('Verification')
-            ->assertSee('My Contracts');
+            ->assertSee('Verifikasi')
+            ->assertSee('Kontrak Saya');
 
         $this->get(route('business.profile.edit'))
             ->assertOk()

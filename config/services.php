@@ -41,4 +41,11 @@ return [
         'timeout' => env('MIDTRANS_TIMEOUT', 15),
     ],
 
+    'sepolia' => [
+        'rpc_url' => env('SEPOLIA_RPC_URL'),
+        'private_key' => env('SEPOLIA_PRIVATE_KEY'),
+        'contract_address' => env('SEPOLIA_CONTRACT_ADDRESS'),
+        'timeout' => env('SEPOLIA_TIMEOUT', 20),
+    ],
+
 ];

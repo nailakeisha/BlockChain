@@ -11,6 +11,7 @@ import {
 
 const initializeApp = () => {
     initializeDisplayPreferences();
+    initializeLoadingButtons();
 
     const form = document.querySelector('.contract-editor');
     if (form) {
@@ -21,6 +22,32 @@ const initializeApp = () => {
         initializeSettingsPreferences(preferencesForm);
     });
 };
+
+function initializeLoadingButtons() {
+    document.querySelectorAll('form').forEach((form) => {
+        form.addEventListener('submit', (event) => {
+            const button = event.submitter || form.querySelector('[data-loading-button]');
+            if (!button || button.disabled) return;
+
+            button.disabled = true;
+            button.setAttribute('aria-busy', 'true');
+            button.classList.add('is-loading');
+        }, { once: true });
+    });
+
+    document.addEventListener('click', (event) => {
+        const closeButton = event.target.closest('[data-modal-close]');
+        if (closeButton) {
+            closeButton.closest('dialog')?.close();
+            return;
+        }
+
+        const openButton = event.target.closest('[data-modal-open]');
+        if (openButton) {
+            document.getElementById(openButton.dataset.modalOpen)?.showModal();
+        }
+    });
+}
 
 if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', initializeApp, { once: true });

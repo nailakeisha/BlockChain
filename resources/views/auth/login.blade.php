@@ -1,39 +1,32 @@
 <!DOCTYPE html>
-<html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
+<html lang="id">
 <head>
-    <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Sign In - SEPAKAT</title>
-    <link rel="preconnect" href="https://fonts.bunny.net">
-    <link href="https://fonts.bunny.net/css?family=instrument-sans:400,500,600,700" rel="stylesheet">
-    @vite(['resources/css/app.css', 'resources/js/app.js'])
+    @include('layouts.partials.head', ['pageTitle' => 'Masuk - SEPAKAT'])
 </head>
 <body class="auth-page">
     <main class="auth-card">
-        <a class="auth-brand" href="{{ route('login') }}"><span class="brand-mark">S</span> SEPAKAT</a>
-        <h1>Welcome back</h1>
-        <p>Sign in to manage your business agreements.</p>
-        @if (session('status'))
-            <div class="auth-status" role="status">{{ session('status') }}</div>
-        @endif
+        <a class="auth-brand" href="{{ route('login') }}"><span class="brand-mark" aria-hidden="true">S</span> SEPAKAT</a>
+        <h1>{{ __('pages.auth.login.title') }}</h1>
+        <p>{{ __('pages.auth.login.description') }}</p>
+        @if (session('status'))<x-alert type="success">{{ session('status') }}</x-alert>@endif
         <form method="POST" action="{{ route('login.store') }}" class="auth-form">
             @csrf
-            <label class="form-field"><span>Email address</span><input type="email" name="user_email" value="{{ old('user_email') }}" required autofocus autocomplete="email">@error('user_email')<small class="field-error">{{ $message }}</small>@enderror</label>
+            <label class="form-field"><span>{{ __('pages.auth.login.email') }}</span><input type="email" name="user_email" value="{{ old('user_email') }}" required autofocus autocomplete="email">@error('user_email')<small class="field-error">{{ $message }}</small>@enderror</label>
             <label class="form-field">
-                <span>Account role</span>
+                <span>{{ __('pages.auth.login.role') }}</span>
                 <select name="role" required>
-                    <option value="" disabled @selected(! old('role'))>Choose your role</option>
-                    <option value="client" @selected(old('role') === 'client')>Client</option>
-                    <option value="vendor" @selected(old('role') === 'vendor')>Vendor</option>
-                    <option value="admin" @selected(old('role') === 'admin')>Admin</option>
+                    <option value="" disabled @selected(! old('role'))>{{ __('pages.auth.login.choose_role') }}</option>
+                    <option value="client" @selected(old('role') === 'client')>{{ __('pages.auth.login.client') }}</option>
+                    <option value="vendor" @selected(old('role') === 'vendor')>{{ __('pages.auth.login.vendor') }}</option>
+                    <option value="admin" @selected(old('role') === 'admin')>{{ __('pages.auth.login.admin') }}</option>
                 </select>
                 @error('role')<small class="field-error">{{ $message }}</small>@enderror
             </label>
-            <label class="form-field"><span>Password</span><input type="password" name="password" required autocomplete="current-password">@error('password')<small class="field-error">{{ $message }}</small>@enderror</label>
-            <a class="forgot-password-link" href="{{ route('password.request') }}">Forgot password?</a>
-            <button class="primary-button" type="submit">Login</button>
+            <label class="form-field"><span>{{ __('pages.auth.login.password') }}</span><input type="password" name="password" required autocomplete="current-password">@error('password')<small class="field-error">{{ $message }}</small>@enderror</label>
+            <a class="forgot-password-link" href="{{ route('password.request') }}">{{ __('pages.auth.login.forgot_password') }}</a>
+            <x-button type="submit" variant="primary">{{ __('pages.auth.login.submit') }}</x-button>
         </form>
-        <p class="auth-switch">New to SEPAKAT? <a href="{{ route('register') }}">Create an account</a></p>
+        <p class="auth-switch">{{ __('pages.auth.login.no_account') }} <a href="{{ route('register') }}">{{ __('pages.auth.login.register') }}</a></p>
     </main>
 </body>
 </html>

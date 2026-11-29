@@ -7,7 +7,6 @@ const DEFAULT_PREFERENCES = {
 };
 
 const validTimezones = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'];
-const validDateFormats = ['DD/MM/YYYY', 'YYYY-MM-DD', 'MM/DD/YYYY'];
 const sourceTextNodes = new WeakMap();
 const sourceAttributes = new WeakMap();
 let sourceDocumentTitle;
@@ -646,10 +645,10 @@ Object.assign(english, indonesianOnly);
 
 function normalizePreferences(value = {}) {
     return {
-        language: value.language === 'en' ? 'en' : 'id',
+        language: 'id',
         timezone: validTimezones.includes(value.timezone) ? value.timezone : DEFAULT_PREFERENCES.timezone,
         currency: 'IDR',
-        date_format: validDateFormats.includes(value.date_format) ? value.date_format : DEFAULT_PREFERENCES.date_format,
+        date_format: DEFAULT_PREFERENCES.date_format,
     };
 }
 

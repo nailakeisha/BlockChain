@@ -82,7 +82,7 @@
                     @error('nib_document')<small class="field-error">{{ $message }}</small>@enderror
                     <label class="verification-declaration"><input type="checkbox" name="verification_declaration" value="1" required><span>Saya menyatakan dokumen yang diunggah benar dan sesuai dengan data usaha.</span></label>
                     @error('verification_declaration')<small class="field-error">{{ $message }}</small>@enderror
-                    <button class="primary-button verification-submit-button" type="submit">Kirim untuk Pemeriksaan</button>
+                    <x-button type="submit" variant="primary" class="verification-submit-button">Kirim untuk Pemeriksaan</x-button>
                 </form>
             @else
                 <div class="verification-approved-note">Status akun ini terverifikasi. Pengiriman ulang dinonaktifkan kecuali data legal bisnis diperbarui.</div>

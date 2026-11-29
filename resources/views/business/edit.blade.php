@@ -25,6 +25,6 @@
         @if ($user->verification_status === 'verified')
             <div class="account-warning-note">Perubahan informasi legal atau dokumen akan mengembalikan status verifikasi ke menunggu pemeriksaan.</div>
         @endif
-        <div class="account-form-footer"><a class="secondary-button" href="{{ route('business.profile') }}">Batal</a><button class="primary-button" type="submit">Simpan Profil</button></div>
+        <div class="account-form-footer"><x-button href="{{ route('business.profile') }}" variant="secondary">Batal</x-button><x-button type="submit" variant="primary">Simpan Profil</x-button></div>
     </form>
 @endsection

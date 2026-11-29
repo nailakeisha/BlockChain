@@ -41,7 +41,7 @@
             </div>
             <strong class="profile-business-name">{{ $user->business_name ?: 'Nama usaha belum diisi' }}</strong>
             <span class="profile-business-category">{{ $user->business_category ?: 'Kategori belum diisi' }}</span>
-            <span class="status-badge verification-{{ $user->verification_status }}">{{ str_replace('_', ' ', ucfirst($user->verification_status)) }}</span>
+            <x-status-badge :status="$user->verification_status" />
             <a class="text-action" href="{{ route('business.profile') }}">Lihat Profil Bisnis →</a>
         </aside>
 
@@ -53,7 +53,7 @@
             <div class="profile-verification-content">
                 <div class="profile-verification-status">
                     <span>Status saat ini</span>
-                    <span class="status-badge verification-{{ $user->verification_status }}">{{ str_replace('_', ' ', ucfirst($user->verification_status)) }}</span>
+                    <x-status-badge :status="$user->verification_status" />
                 </div>
                 <a class="secondary-button" href="{{ route('verification.show') }}">Buka Halaman Verifikasi</a>
             </div>

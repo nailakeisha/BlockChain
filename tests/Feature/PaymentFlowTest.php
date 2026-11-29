@@ -4,8 +4,13 @@ namespace Tests\Feature;
 
 use App\Models\Payment;
 use App\Models\User;
+use App\Services\ContractDocumentHash;
+use App\Services\SepoliaDocumentRegistry;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Facades\Schema;
+use Mockery\MockInterface;
 use Tests\TestCase;
 
 class PaymentFlowTest extends TestCase
@@ -16,6 +21,14 @@ class PaymentFlowTest extends TestCase
     {
         parent::setUp();
         $this->setUpSupabaseUserSchema();
+        $this->mock(SepoliaDocumentRegistry::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('recordDocument')
+                ->zeroOrMoreTimes()
+                ->andReturn('0x'.str_repeat('a', 64));
+            $mock->shouldReceive('verifyDocument')
+                ->zeroOrMoreTimes()
+                ->andReturn(false);
+        });
     }
 
     public function test_approved_contract_client_can_start_midtrans_checkout(): void
@@ -44,6 +57,7 @@ class PaymentFlowTest extends TestCase
 
         Http::assertSent(function ($request): bool {
             $payload = $request->data();
+
             return isset($payload['callbacks']['finish'], $payload['callbacks']['unfinish'], $payload['callbacks']['error']);
         });
 
@@ -83,7 +97,7 @@ class PaymentFlowTest extends TestCase
 
         $this->get(route('contracts.payment', $contract))
             ->assertOk()
-            ->assertSee('Continue to secure payment');
+            ->assertSee('Lanjutkan ke pembayaran');
 
         $this->post(route('contracts.payment.checkout', $contract))
             ->assertRedirect('https://app.sandbox.midtrans.com/snap/v2/vtweb/new-contract');
@@ -121,6 +135,16 @@ class PaymentFlowTest extends TestCase
         $this->assertSame('paid', $payment->fresh()->status);
         $this->assertSame('paid', $contract->fresh()->status);
         $this->assertNotNull($payment->fresh()->paid_at);
+        $this->assertDatabaseHas('sepolia_document_records', [
+            'contract_id' => $contract->contract_id,
+            'doc_hash' => app(ContractDocumentHash::class)->forContract($contract->fresh()),
+            'tx_hash' => '0x'.str_repeat('a', 64),
+            'status' => 'submitted',
+        ]);
+        $this->actingAs($client)
+            ->get(route('contracts.payment', $contract))
+            ->assertOk()
+            ->assertSee('https://sepolia.etherscan.io/tx/0x'.str_repeat('a', 64));
 
         $stalePayload = $this->notificationPayload($payment, 'pending');
         $this->postJson(route('payments.midtrans.notification'), $stalePayload)
@@ -145,7 +169,7 @@ class PaymentFlowTest extends TestCase
         $this->actingAs($client)
             ->get(route('contracts.payment', $contract))
             ->assertOk()
-            ->assertSee('Payment Summary')
+            ->assertSee('Ringkasan Pembayaran')
             ->assertSee('Payment Page Agreement');
 
         $this->actingAs($otherUser)
@@ -153,7 +177,37 @@ class PaymentFlowTest extends TestCase
             ->assertNotFound();
     }
 
-    public function test_finish_syncs_settlement_before_redirecting_to_document(): void
+    public function test_document_shows_submitted_transaction_while_waiting_for_confirmation(): void
+    {
+        $client = User::factory()->create();
+        $vendor = User::factory()->create(['role' => 'vendor']);
+        $contract = $client->contracts()->create([
+            'contract_code' => 'CT-SEPOLIA-PENDING',
+            'vendor_id' => $vendor->user_id,
+            'contract_name' => 'Pending Sepolia Agreement',
+            'status' => 'paid',
+            'total_harga' => 10000,
+        ]);
+        $documentHash = app(ContractDocumentHash::class)->forContract($contract->fresh());
+        $transactionHash = '0x'.str_repeat('d', 64);
+        DB::table('sepolia_document_records')->insert([
+            'contract_id' => $contract->contract_id,
+            'doc_hash' => $documentHash,
+            'tx_hash' => $transactionHash,
+            'status' => 'submitted',
+            'waktu' => now(),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        $this->actingAs($client)
+            ->get(route('contracts.document', $contract))
+            ->assertOk()
+            ->assertSee('Transaksi sudah dikirim ke Sepolia; menunggu konfirmasi jaringan atau verifikasi digest.')
+            ->assertSee('https://sepolia.etherscan.io/tx/'.$transactionHash);
+    }
+
+    public function test_finish_syncs_the_callback_payment_before_redirecting_to_the_result_page(): void
     {
         config()->set('services.midtrans.server_key', 'sandbox-test-key');
         $client = User::factory()->create();
@@ -171,6 +225,12 @@ class PaymentFlowTest extends TestCase
             'amount' => 90000,
             'status' => 'pending',
         ]);
+        $newerPayment = $contract->payments()->create([
+            'provider' => 'midtrans',
+            'order_id' => 'SPK-NEWER-PENDING',
+            'amount' => 90000,
+            'status' => 'pending',
+        ]);
 
         Http::fake([
             'https://api.sandbox.midtrans.com/v2/SPK-SYNC-FINISH/status' => Http::response([
@@ -182,17 +242,35 @@ class PaymentFlowTest extends TestCase
         ]);
 
         $this->actingAs($client)
-            ->get(route('contracts.payment.finish', $contract))
-            ->assertRedirect(route('contracts.document', $contract));
+            ->get(route('contracts.payment.finish', [
+                'contract' => $contract->contract_id,
+                'order_id' => $payment->order_id,
+                'status_code' => '200',
+                'transaction_status' => 'settlement',
+            ]))
+            ->assertRedirect(route('contracts.payment.result', [
+                'contract' => $contract->contract_id,
+                'order_id' => $payment->order_id,
+            ]));
 
         $this->assertSame('paid', $payment->fresh()->status);
+        $this->assertSame('pending', $newerPayment->fresh()->status);
         $this->assertSame('paid', $contract->fresh()->status);
-        $this->get(route('contracts.document', $contract))
+        $this->get(route('contracts.payment.result', [
+            'contract' => $contract->contract_id,
+            'order_id' => $payment->order_id,
+        ]))
             ->assertOk()
-            ->assertSee('Unduh PDF');
+            ->assertSee('Pembayaran Berhasil')
+            ->assertSee('0x'.app(ContractDocumentHash::class)->forContract($contract->fresh()))
+            ->assertSee('https://sepolia.etherscan.io/tx/0x'.str_repeat('a', 64))
+            ->assertSee(route('contracts.document.download', $contract), false);
+        $this->get(route('contracts.document.download', $contract))
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
     }
 
-    public function test_paid_midtrans_finish_redirects_to_document(): void
+    public function test_paid_midtrans_finish_redirects_to_result_page(): void
     {
         $client = User::factory()->create();
         $vendor = User::factory()->create(['role' => 'vendor']);
@@ -213,7 +291,46 @@ class PaymentFlowTest extends TestCase
 
         $this->actingAs($client)
             ->get(route('contracts.payment.finish', $contract))
-            ->assertRedirect(route('contracts.document', $contract));
+            ->assertRedirect(route('contracts.payment.result', [
+                'contract' => $contract->contract_id,
+                'order_id' => 'SPK-FINISH-TEST',
+            ]));
+    }
+
+    public function test_paid_result_remains_available_before_sepolia_table_migration(): void
+    {
+        Schema::drop('sepolia_document_records');
+
+        $client = User::factory()->create();
+        $vendor = User::factory()->create(['role' => 'vendor']);
+        $contract = $client->contracts()->create([
+            'contract_code' => 'CT-PRE-SEPOLIA-MIGRATION',
+            'vendor_id' => $vendor->user_id,
+            'contract_name' => 'Before Sepolia Migration Agreement',
+            'status' => 'paid',
+            'total_harga' => 10000,
+        ]);
+        $contract->payments()->create([
+            'provider' => 'midtrans',
+            'order_id' => 'SPK-PRE-SEPOLIA-MIGRATION',
+            'amount' => 10000,
+            'status' => 'paid',
+        ]);
+
+        $this->actingAs($client)
+            ->get(route('contracts.payment.finish', $contract))
+            ->assertRedirect(route('contracts.payment.result', [
+                'contract' => $contract->contract_id,
+                'order_id' => 'SPK-PRE-SEPOLIA-MIGRATION',
+            ]));
+
+        $this->get(route('contracts.payment.result', [
+            'contract' => $contract->contract_id,
+            'order_id' => 'SPK-PRE-SEPOLIA-MIGRATION',
+        ]))
+            ->assertOk()
+            ->assertSee('Database Sepolia belum siap.')
+            ->assertSee('0x'.app(ContractDocumentHash::class)->forContract($contract->fresh()));
     }
 
     public function test_payment_result_shows_success_failure_and_pending_states(): void
@@ -258,6 +375,7 @@ class PaymentFlowTest extends TestCase
         $this->get(route('contracts.payment.result', $failedContract))
             ->assertOk()
             ->assertSee('Pembayaran Gagal')
+            ->assertSee('Pembayaran gagal. Silakan coba lagi', false)
             ->assertSee('Kembali ke Pembayaran');
     }
 

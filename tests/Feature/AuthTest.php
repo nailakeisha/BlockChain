@@ -47,10 +47,10 @@ class AuthTest extends TestCase
             ->get(route('dashboard'))
             ->assertOk()
             ->assertSee('class="profile-avatar"', false)
-            ->assertSee('aria-label="Log out"', false)
+            ->assertSee('aria-label="Keluar"', false)
             ->assertDontSee('Create New Contract')
-            ->assertSee('Transaction History')
-            ->assertSee('Verification')
+            ->assertSee('Riwayat Pembayaran')
+            ->assertSee('Verifikasi')
             ->assertDontSee('Sign out');
     }
 
@@ -115,7 +115,7 @@ class AuthTest extends TestCase
         $this->assertAuthenticatedAs($user);
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Welcome back, Ayu Pratama!');
+            ->assertSee('Selamat datang kembali, Ayu Pratama!');
         $this->get(route('business.nib-document'))->assertOk();
     }
 

@@ -8,7 +8,7 @@
         <label class="form-field"><span>Kategori Bisnis</span><input name="business_category" value="{{ old('business_category', $vendor->business_category) }}" required maxlength="100"></label>
         <label class="form-field"><span>Alamat Bisnis</span><textarea name="business_address" required maxlength="2000">{{ old('business_address', $vendor->business_address) }}</textarea></label>
         <div class="form-field"><span>NIB</span><strong>{{ $vendor->nib ?: 'Belum tersedia' }}</strong></div>
-        <button class="primary-button" type="submit">Simpan Pengaturan</button>
+        <x-button type="submit" variant="primary">Simpan Pengaturan</x-button>
     </form>
 </section>
 @endsection

@@ -32,7 +32,9 @@ php artisan migrate
 php artisan db:seed --class=DemoVendorSeeder
 ```
 
-The demo seeder is restricted to `local` and `testing`. Do not run migrations or seeders against Supabase unless the target database and changes have been reviewed and explicitly approved. Add `MIDTRANS_SERVER_KEY` to the local `.env` to test checkout against the sandbox; never commit or share the key. Configure Midtrans notifications to call `/payments/midtrans/notification`.
+The demo seeder is restricted to `local` and `testing`. Do not run migrations or seeders against Supabase unless the target database and changes have been reviewed and explicitly approved. Add `MIDTRANS_SERVER_KEY` to the local `.env` to test checkout against the sandbox; never commit or share the key. Configure Midtrans notifications to call `/payments/midtrans/notification`. A confirmed Midtrans settlement records the contract SHA-256 digest on Sepolia, stores its transaction hash in `sepolia_document_records`, and starts the PDF download on the browser return. The payment result page displays the document hash and Etherscan transaction link. Failed payments show an alert and remain available on the payment result page.
+
+Configure `SEPOLIA_RPC_URL`, `SEPOLIA_PRIVATE_KEY`, and `SEPOLIA_CONTRACT_ADDRESS` in `.env`. The signer must have Sepolia ETH for gas, and the PHP runtime used by the web server must have the GMP extension enabled (`extension=php_gmp.dll` on XAMPP/Windows). The registry submits `recordDocument(bytes32)` and verifies submitted hashes with `verifyDocument(bytes32)`. Run `php artisan migrate` after confirming the database target; this creates `sepolia_document_records` without modifying the existing legacy `blockchain_records` table. The application does not automatically migrate the configured database.
 
 Run the application checks with `php artisan test` and build frontend assets with `npm run build`.
 

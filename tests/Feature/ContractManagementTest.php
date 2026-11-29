@@ -37,12 +37,12 @@ class ContractManagementTest extends TestCase
 
         $this->get(route('dashboard'))
             ->assertOk()
-            ->assertSee('Active Contracts')
+            ->assertSee('Kontrak Aktif')
             ->assertSee('Office Supply Agreement');
 
         $this->get(route('contracts.index'))
             ->assertOk()
-            ->assertSee('All Contracts')
+            ->assertSee('Semua Kontrak')
             ->assertSee('Northwind Supplies');
 
         $this->assertNotSame(route('dashboard'), route('contracts.index'));
@@ -210,7 +210,7 @@ class ContractManagementTest extends TestCase
             ->assertSee('Printed Agreement')
             ->assertSee('Supply of office materials.')
             ->assertSee('Cetak / Simpan PDF')
-            ->assertSee('SHA-256 digest dari data kontrak')
+            ->assertSee('Hash SHA-256 dari data kontrak')
             ->assertSee('bukan tanda tangan digital')
             ->assertDontSee('sepolia.etherscan.io/tx');
 

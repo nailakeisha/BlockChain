@@ -23,11 +23,9 @@
             <div class="account-form-grid settings-preference-grid">
                 <label class="form-field">
                     <span>Bahasa</span>
-                    <select name="language">
-                        <option value="id">Bahasa Indonesia (ID)</option>
-                        <option value="en">English (EN)</option>
-                    </select>
-                    <small class="field-hint">Pilihan bahasa langsung diterapkan pada teks aplikasi di browser ini.</small>
+                    <input type="hidden" name="language" value="id">
+                    <span class="settings-fixed-preference">Bahasa Indonesia</span>
+                    <small class="field-hint">Bahasa tampilan menggunakan Bahasa Indonesia.</small>
                 </label>
                 <label class="form-field">
                     <span>Zona waktu</span>
@@ -47,16 +45,13 @@
                 </label>
                 <label class="form-field">
                     <span>Format tanggal</span>
-                    <select name="date_format">
-                        <option value="DD/MM/YYYY">DD/MM/YYYY</option>
-                        <option value="YYYY-MM-DD">YYYY-MM-DD</option>
-                        <option value="MM/DD/YYYY">MM/DD/YYYY</option>
-                    </select>
+                    <input type="hidden" name="date_format" value="DD/MM/YYYY">
+                    <span class="settings-fixed-preference">DD/MM/YYYY</span>
                 </label>
             </div>
             <div class="account-form-footer settings-form-footer">
                 <span class="settings-save-status" data-settings-save-status role="status">Belum ada perubahan.</span>
-                <button class="primary-button" type="submit">Simpan Preferensi</button>
+                <x-button type="submit" variant="primary">Simpan Preferensi</x-button>
             </div>
         </form>
 
@@ -96,7 +91,7 @@
             </div>
             <div class="account-form-footer settings-form-footer">
                 <span class="settings-save-status" data-settings-save-status role="status">Belum ada perubahan.</span>
-                <button class="primary-button" type="submit">Simpan Preferensi</button>
+                <x-button type="submit" variant="primary">Simpan Preferensi</x-button>
             </div>
         </form>
 
