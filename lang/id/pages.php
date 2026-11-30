@@ -14,7 +14,7 @@ return [
         'business_profile' => 'Profil Bisnis',
         'settings' => 'Pengaturan',
         'store_settings' => 'Pengaturan Toko',
-        'search' => 'Cari kontrak atau vendor...',
+        'search' => 'Cari kontrak atau usaha...',
         'search_signed_out' => 'Masuk untuk mencari kontrak...',
         'help' => 'Bantuan',
         'login' => 'Masuk',
