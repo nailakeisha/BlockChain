@@ -6,8 +6,10 @@ use App\Models\Contract;
 use App\Models\Payment;
 use App\Models\User;
 use App\Services\BlockchainDocumentStatus;
+use App\Services\ContractActivationService;
 use App\Services\ContractDocumentHash;
 use App\Services\SepoliaDocumentRegistry;
+use Carbon\Exceptions\InvalidFormatException;
 use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\RedirectResponse;
@@ -39,20 +41,23 @@ class PaymentController extends Controller
         int $contract,
         ContractDocumentHash $documentHasher,
         BlockchainDocumentStatus $blockchainStatus,
+        ContractActivationService $activation,
     ): View|RedirectResponse {
         $user = $this->paymentParticipant($request);
-        $record = $this->findForUser($user, $contract);
+        $record = $activation->synchronize($this->findForUser($user, $contract));
         $latestPayment = $record->payments()->latest('payment_id')->first();
         $documentHash = $documentHasher->forContract($record);
         $blockchainRecord = $this->blockchainRecord($record->contract_id);
-        $blockchainRecord = $blockchainStatus->synchronize($blockchainRecord, $documentHash);
+        if ($documentHash !== null) {
+            $blockchainRecord = $blockchainStatus->synchronize($blockchainRecord, $documentHash);
+        }
 
         return view('contracts.payment', [
             'contract' => $record,
             'payment' => $latestPayment,
             'canPay' => $user->role === 'client'
                 && (int) $record->client_id === (int) $user->user_id
-                && in_array($record->status, ['approved', 'awaiting_payment'], true)
+                && in_array($record->status, ['approved', 'awaiting_payment', 'active'], true)
                 && $latestPayment?->status !== 'paid',
             'midtransConfigured' => filled(config('services.midtrans.server_key')),
             'documentHash' => $documentHash,
@@ -71,23 +76,17 @@ class PaymentController extends Controller
         $payment = $this->paymentForRequest($request, $record);
 
         if ($payment) {
-            $this->synchronizeMidtransPayment($payment, $record);
+            $this->synchronizeMidtransPayment($payment);
         }
 
-        $record->refresh();
-
-        if (in_array($record->status, ['paid', 'completed'], true)) {
-            if ($payment?->fresh()->status === 'paid') {
-                $this->recordDocumentOnSepolia($record, $documentHasher->forContract($record), $sepolia);
-            }
-
-            return redirect()->route('contracts.payment.result', [
-                'contract' => $record->contract_id,
-                'order_id' => $payment?->order_id,
-            ]);
+        if ($payment?->fresh()->status === 'paid') {
+            $this->recordDocumentOnSepolia($record, $documentHasher->freeze($record), $sepolia);
         }
 
-        return redirect()->route('contracts.payment.result', $record);
+        return redirect()->route('contracts.payment.result', [
+            'contract' => $record->contract_id,
+            'order_id' => $payment?->order_id,
+        ]);
     }
 
     public function result(
@@ -101,28 +100,28 @@ class PaymentController extends Controller
         $record = $this->findForUser($user, $contract);
         $payment = $this->paymentForRequest($request, $record);
         if ($payment) {
-            $this->synchronizeMidtransPayment($payment, $record);
+            $this->synchronizeMidtransPayment($payment);
             $record->refresh();
             $payment->refresh();
         }
 
-        $documentHash = $documentHasher->forContract($record);
+        $documentHash = $payment?->status === 'paid'
+            ? $documentHasher->freeze($record)
+            : $documentHasher->forContract($record);
         if ($payment?->status === 'paid') {
             $this->recordDocumentOnSepolia($record, $documentHash, $sepolia);
         }
         $blockchainTableReady = Schema::hasTable(BlockchainDocumentStatus::TABLE);
         $blockchainRecord = $this->blockchainRecord($record->contract_id);
-        $blockchainRecord = $blockchainStatus->synchronize($blockchainRecord, $documentHash);
+        if ($documentHash !== null) {
+            $blockchainRecord = $blockchainStatus->synchronize($blockchainRecord, $documentHash);
+        }
 
         $state = match ($payment?->status) {
             'paid' => 'success',
             'failed', 'refunded', 'disputed' => 'failed',
             default => 'pending',
         };
-
-        if (in_array($record->status, ['paid', 'completed'], true) && $payment === null) {
-            $state = 'success';
-        }
 
         return view('contracts.payment-result', [
             'contract' => $record,
@@ -141,14 +140,23 @@ class PaymentController extends Controller
             : null;
     }
 
-    public function checkout(Request $request, int $contract): RedirectResponse
+    public function checkout(
+        Request $request,
+        int $contract,
+        ContractActivationService $activation,
+    ): RedirectResponse
     {
         $user = $this->paymentParticipant($request);
-        $record = $this->findForUser($user, $contract);
+        $record = $activation->synchronize($this->findForUser($user, $contract));
         abort_unless($user->role === 'client' && (int) $record->client_id === (int) $user->user_id, 403);
-        abort_unless(in_array($record->status, ['approved', 'awaiting_payment'], true), 409, 'Contract must be approved before payment.');
 
         $latestPayment = $record->payments()->latest('payment_id')->first();
+        if ($record->payments()->where('status', 'paid')->exists()) {
+            abort(409, 'Pembayaran kontrak ini sudah dikonfirmasi.');
+        }
+        if (! in_array($record->status, ['approved', 'awaiting_payment', 'active'], true)) {
+            abort(409, 'Kontrak harus disetujui Vendor sebelum pembayaran.');
+        }
         if ($latestPayment?->status === 'pending' && filled($latestPayment->redirect_url)) {
             return redirect()->away($latestPayment->redirect_url);
         }
@@ -229,15 +237,11 @@ class PaymentController extends Controller
             return back()->withErrors(['payment' => 'Midtrans could not start this payment. Please try again or contact support.']);
         }
 
-        DB::transaction(function () use ($payment, $record, $snapToken, $redirectUrl): void {
+        DB::transaction(function () use ($payment, $snapToken, $redirectUrl): void {
             $payment->update([
                 'snap_token' => $snapToken,
                 'redirect_url' => $redirectUrl,
             ]);
-
-            if ($record->status === 'approved') {
-                $record->update(['status' => 'awaiting_payment']);
-            }
         });
 
         return redirect()->away($redirectUrl);
@@ -257,6 +261,7 @@ class PaymentController extends Controller
             'transaction_id' => ['nullable', 'string', 'max:255'],
             'payment_type' => ['nullable', 'string', 'max:40'],
             'fraud_status' => ['nullable', 'string', 'max:40'],
+            'settlement_time' => ['nullable', 'date'],
         ]);
 
         $serverKey = config('services.midtrans.server_key');
@@ -276,41 +281,45 @@ class PaymentController extends Controller
         );
 
         $status = $this->paymentStatus($data['transaction_status'], $data['fraud_status'] ?? null);
+        $settlementAt = $this->parseMidtransSettlementTime($data['settlement_time'] ?? null, $payment->order_id);
 
-        $resolvedStatus = DB::transaction(function () use ($payment, $data, $status): string {
-            $resolvedStatus = match ($payment->status) {
+        $resolvedStatus = DB::transaction(function () use ($payment, $data, $status, $settlementAt): string {
+            $storedPayment = Payment::query()
+                ->whereKey($payment->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+            $resolvedStatus = match ($storedPayment->status) {
                 'paid' => in_array($status, ['refunded', 'disputed'], true) ? $status : 'paid',
-                'refunded', 'disputed' => $payment->status,
-                default => $status ?? $payment->status,
+                'refunded', 'disputed' => $storedPayment->status,
+                default => $status ?? $storedPayment->status,
             };
+            $preserveProviderStatus = $storedPayment->status === 'paid'
+                && ! in_array($status, ['refunded', 'disputed'], true);
 
-            $payment->update([
-                'transaction_id' => $data['transaction_id'] ?? $payment->transaction_id,
-                'provider_status' => $data['transaction_status'],
-                'payment_type' => $data['payment_type'] ?? $payment->payment_type,
+            $storedPayment->update([
+                'transaction_id' => $data['transaction_id'] ?? $storedPayment->transaction_id,
+                'provider_status' => $preserveProviderStatus
+                    ? $storedPayment->provider_status
+                    : $data['transaction_status'],
+                'payment_type' => $data['payment_type'] ?? $storedPayment->payment_type,
                 'status' => $resolvedStatus,
-                'paid_at' => $resolvedStatus === 'paid' ? ($payment->paid_at ?? now()) : $payment->paid_at,
+                'paid_at' => $resolvedStatus === 'paid'
+                    ? ($storedPayment->paid_at ?? $settlementAt)
+                    : $storedPayment->paid_at,
             ]);
-
-            if ($resolvedStatus === 'paid') {
-                $contract = $payment->contract;
-                if (in_array($contract->status, ['approved', 'awaiting_payment'], true)) {
-                    $contract->update(['status' => 'paid']);
-                }
-            }
 
             return $resolvedStatus;
         });
 
         if ($resolvedStatus === 'paid') {
             $contract = $payment->contract;
-            $this->recordDocumentOnSepolia($contract, $documentHasher->forContract($contract), $sepolia);
+            $this->recordDocumentOnSepolia($contract, $documentHasher->freeze($contract), $sepolia);
         }
 
         return response()->json(['received' => true]);
     }
 
-    private function synchronizeMidtransPayment(Payment $payment, Contract $record): void
+    private function synchronizeMidtransPayment(Payment $payment): void
     {
         $serverKey = config('services.midtrans.server_key');
         if ($payment->status === 'paid' || ! is_string($serverKey) || $serverKey === '') {
@@ -352,20 +361,45 @@ class PaymentController extends Controller
             return;
         }
 
-        DB::transaction(function () use ($payment, $response, $record, $status): void {
-            $resolvedStatus = $payment->status === 'paid' ? 'paid' : $status;
-            $payment->update([
-                'transaction_id' => $response->json('transaction_id') ?? $payment->transaction_id,
+        $settlementAt = $this->parseMidtransSettlementTime(
+            $response->json('settlement_time'),
+            $payment->order_id,
+        );
+
+        DB::transaction(function () use ($payment, $response, $status, $settlementAt): void {
+            $storedPayment = Payment::query()
+                ->whereKey($payment->getKey())
+                ->lockForUpdate()
+                ->firstOrFail();
+            $resolvedStatus = $storedPayment->status === 'paid' ? 'paid' : $status;
+            $storedPayment->update([
+                'transaction_id' => $response->json('transaction_id') ?? $storedPayment->transaction_id,
                 'provider_status' => $response->json('transaction_status'),
-                'payment_type' => $response->json('payment_type') ?? $payment->payment_type,
+                'payment_type' => $response->json('payment_type') ?? $storedPayment->payment_type,
                 'status' => $resolvedStatus,
-                'paid_at' => $resolvedStatus === 'paid' ? ($payment->paid_at ?? now()) : $payment->paid_at,
+                'paid_at' => $resolvedStatus === 'paid'
+                    ? ($storedPayment->paid_at ?? $settlementAt)
+                    : $storedPayment->paid_at,
+            ]);
+        });
+    }
+
+    private function parseMidtransSettlementTime(mixed $value, string $orderId): ?Carbon
+    {
+        if (! is_string($value) || trim($value) === '') {
+            return null;
+        }
+
+        try {
+            return Carbon::parse($value, 'Asia/Jakarta')->timezone('Asia/Jakarta');
+        } catch (InvalidFormatException $exception) {
+            Log::warning('Midtrans returned an invalid settlement timestamp.', [
+                'order_id' => $orderId,
+                'exception' => $exception::class,
             ]);
 
-            if ($resolvedStatus === 'paid' && in_array($record->status, ['approved', 'awaiting_payment'], true)) {
-                $record->update(['status' => 'paid']);
-            }
-        });
+            return null;
+        }
     }
 
     private function recordDocumentOnSepolia(

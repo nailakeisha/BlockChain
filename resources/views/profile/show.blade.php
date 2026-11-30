@@ -5,7 +5,7 @@
 @section('content')
     <section class="account-page-heading">
         <div><h1>Profil Pengguna</h1><p>Informasi akun dan peran Anda di dalam SEPAKAT.</p></div>
-        <div class="account-heading-actions"><a class="secondary-button" href="{{ route('business.profile') }}">Profil Bisnis</a><a class="primary-button account-action-button" href="{{ route('profile.edit') }}">Edit Profil Saya</a></div>
+        <div class="account-heading-actions"><x-button href="{{ route('business.profile') }}" variant="secondary">Profil Usaha</x-button><x-button href="{{ route('profile.edit') }}" variant="primary" class="account-action-button">Ubah Profil Saya</x-button></div>
     </section>
 
     <section class="user-profile-hero">
@@ -41,22 +41,7 @@
             </div>
             <strong class="profile-business-name">{{ $user->business_name ?: 'Nama usaha belum diisi' }}</strong>
             <span class="profile-business-category">{{ $user->business_category ?: 'Kategori belum diisi' }}</span>
-            <x-status-badge :status="$user->verification_status" />
-            <a class="text-action" href="{{ route('business.profile') }}">Lihat Profil Bisnis →</a>
+            <x-button href="{{ route('business.profile') }}" variant="ghost">Lihat Profil Usaha →</x-button>
         </aside>
-
-        <section class="account-card profile-verification-card">
-            <div class="account-card-heading">
-                <span class="account-heading-icon icon-green">✓</span>
-                <div><h2>Verifikasi Akun</h2><p>Status dokumen legal usaha.</p></div>
-            </div>
-            <div class="profile-verification-content">
-                <div class="profile-verification-status">
-                    <span>Status saat ini</span>
-                    <x-status-badge :status="$user->verification_status" />
-                </div>
-                <a class="secondary-button" href="{{ route('verification.show') }}">Buka Halaman Verifikasi</a>
-            </div>
-        </section>
     </div>
 @endsection

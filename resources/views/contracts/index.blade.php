@@ -20,7 +20,7 @@
             <div><h2>{{ __('pages.contracts.all') }}</h2><p>{{ __('pages.contracts.agreement_count', ['count' => $contracts->total()]) }}</p></div>
             <form class="contract-filters" method="GET" action="{{ route('contracts.index') }}">
                 <label class="filter-search"><span class="sr-only">{{ __('pages.contracts.search') }}</span><input type="search" name="q" value="{{ $search }}" placeholder="{{ __('pages.contracts.search_placeholder') }}"></label>
-                <label class="filter-status"><span class="sr-only">{{ __('pages.contracts.filter_status') }}</span><select name="status"><option value="">{{ __('pages.contracts.all_statuses') }}</option>@foreach (\App\Models\Contract::STATUSES as $contractStatus)<option value="{{ $contractStatus }}" @selected($status === $contractStatus)>{{ \App\Support\StatusPresenter::label($contractStatus) }}</option>@endforeach</select></label>
+                <label class="filter-status"><span class="sr-only">{{ __('pages.contracts.filter_status') }}</span><select name="status"><option value="">{{ __('pages.contracts.all_statuses') }}</option>@foreach (\App\Models\Contract::filterStatuses() as $contractStatus)<option value="{{ $contractStatus }}" @selected($status === $contractStatus)>{{ \App\Support\StatusPresenter::label($contractStatus) }}</option>@endforeach</select></label>
                 <x-button type="submit" variant="primary" size="sm">{{ __('pages.contracts.filter') }}</x-button>
                 @if ($search !== '' || $status !== '')
                     <x-button href="{{ route('contracts.index') }}" variant="ghost" size="sm">{{ __('pages.contracts.clear') }}</x-button>
@@ -36,11 +36,11 @@
                         <tr>
                             <td><a class="table-contract-link" href="{{ route('contracts.show', $contract) }}">{{ $contract->contract_name }}</a><small>{{ $contract->contract_code }}</small></td>
                             <td>{{ $counterparty?->business_name ?: $counterparty?->user_name }}</td>
-                            <td><x-status-badge :status="$contract->status" /></td>
+                            <td><x-status-badge :status="$contract->display_status" /></td>
                             <td data-format-currency="{{ $contract->total_harga }}">Rp {{ number_format($contract->total_harga, 0, ',', '.') }}</td>
                             <td @if($contract->start_date) data-format-date="{{ $contract->start_date->format('Y-m-d') }}" @endif>{{ $contract->start_date?->translatedFormat('d F Y') ?? '—' }}</td>
                             <td @if($contract->end_date) data-format-date="{{ $contract->end_date->format('Y-m-d') }}" @endif>{{ $contract->end_date?->translatedFormat('d F Y') ?? '—' }}</td>
-                            <td><x-button href="{{ route('contracts.show', $contract) }}" variant="ghost" size="sm">{{ __('pages.contracts.view') }}</x-button><x-button href="{{ route('contracts.edit', $contract) }}" variant="ghost" size="sm">{{ __('pages.contracts.edit') }}</x-button></td>
+                            <td><x-button href="{{ route('contracts.show', $contract) }}" variant="ghost" size="sm">{{ __('pages.contracts.view') }}</x-button></td>
                         </tr>
                     @empty
                         <tr>

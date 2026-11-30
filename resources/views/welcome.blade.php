@@ -16,7 +16,7 @@
         </div>
         <div class="landing-visual" aria-hidden="true">
             <div class="landing-document-card">
-                <div class="landing-document-top"><span class="brand-mark">S</span><span>SEPAKAT</span><x-status-badge status="active" /></div>
+                <div class="landing-document-top"><x-app-logo size="sm" /><span>SEPAKAT</span><x-status-badge status="active" /></div>
                 <div class="landing-document-line landing-document-line--title"></div>
                 <div class="landing-document-line"></div>
                 <div class="landing-document-line landing-document-line--short"></div>

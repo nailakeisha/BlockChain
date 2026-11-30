@@ -17,10 +17,11 @@ class VendorDirectoryController extends Controller
             ->where('role', 'vendor')
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($matches) use ($search): void {
-                    $matches->where('business_name', 'like', "%{$search}%")
-                        ->orWhere('user_name', 'like', "%{$search}%")
-                        ->orWhere('business_category', 'like', "%{$search}%")
-                        ->orWhere('business_address', 'like', "%{$search}%");
+                    $like = '%'.mb_strtolower($search, 'UTF-8').'%';
+                    $matches->whereRaw('LOWER(business_name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(user_name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(business_category) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(business_address) LIKE ?', [$like]);
                 });
             })
             ->when($category !== '', fn ($query) => $query->where('business_category', $category));

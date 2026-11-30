@@ -34,7 +34,6 @@
                 <article class="vendor-directory-card">
                     <div class="vendor-directory-card-top">
                         <span class="vendor-directory-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($vendorName, 0, 1)) }}</span>
-                        <x-status-badge :status="$vendor->verification_status" />
                     </div>
                     <h2>{{ $vendorName }}</h2>
                     <p class="vendor-directory-category">{{ $vendor->business_category ?: __('pages.vendors.category_missing') }}</p>

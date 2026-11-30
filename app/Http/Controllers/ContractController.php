@@ -4,17 +4,23 @@ namespace App\Http\Controllers;
 
 use App\Models\Contract;
 use App\Models\User;
-use App\Models\Product;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
+use App\Services\ContractActivationService;
+use App\Services\VendorApprovalStatus;
+use App\Support\StatusPresenter;
 
 class ContractController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, ContractActivationService $activation): View
     {
+        $activation->synchronizeAllForRequest();
         $user = $this->contractParticipant($request);
         $userContracts = $user->contracts();
         $counterpartyRelation = $user->role === 'vendor' ? 'client' : 'vendor';
@@ -25,19 +31,28 @@ class ContractController extends Controller
             ->with(['client', 'vendor'])
             ->when($query !== '', function ($builder) use ($query, $counterpartyRelation): void {
                 $builder->where(function ($search) use ($query, $counterpartyRelation): void {
-                    $search->where('contract_name', 'like', "%{$query}%")
-                        ->orWhere('contract_code', 'like', "%{$query}%");
+                    $like = '%'.mb_strtolower($query, 'UTF-8').'%';
+                    $search->whereRaw('LOWER(contract_name) LIKE ?', [$like])
+                        ->orWhereRaw('LOWER(contract_code) LIKE ?', [$like]);
                     $search->orWhereHas($counterpartyRelation, function ($counterparty) use ($query): void {
-                        $counterparty->where('user_name', 'like', "%{$query}%")
-                            ->orWhere('business_name', 'like', "%{$query}%");
+                        $like = '%'.mb_strtolower($query, 'UTF-8').'%';
+                        $counterparty->whereRaw('LOWER(user_name) LIKE ?', [$like])
+                            ->orWhereRaw('LOWER(business_name) LIKE ?', [$like]);
                     });
                 });
             })
+            ->when($status === 'scheduled', fn ($builder) => $builder
+                ->where('status', 'approved')
+                ->whereNotNull('start_date')
+                ->whereDate('start_date', '>', Carbon::now('Asia/Jakarta')->toDateString()))
             ->when(in_array($status, Contract::STATUSES, true), fn ($builder) => $builder->where('status', $status))
             ->latest()
             ->orderByDesc('contract_id')
             ->paginate(10)
             ->withQueryString();
+        $contracts->setCollection($contracts->getCollection()->map(
+            fn (Contract $contract): Contract => $activation->synchronize($contract),
+        ));
 
         return view('contracts.index', [
             'contracts' => $contracts,
@@ -64,16 +79,11 @@ class ContractController extends Controller
             && $counterparties->contains(fn (User $counterparty): bool => (string) $counterparty->user_id === (string) $requestedVendorId)
                 ? (string) $requestedVendorId
                 : null;
-        $catalogProducts = $selectedCounterpartyId
-            ? Product::query()->where('vendor_id', $selectedCounterpartyId)->where('status', 'active')->where('stock', '>', 0)->orderBy('name')->get()
-            : collect();
-
         return view('contracts.form', [
             'contract' => new Contract,
             'counterparties' => $counterparties,
             'counterpartyRole' => $user->role === 'vendor' ? 'client' : 'vendor',
             'selectedCounterpartyId' => $selectedCounterpartyId,
-            'catalogProducts' => $catalogProducts,
         ]);
     }
 
@@ -88,60 +98,107 @@ class ContractController extends Controller
 
         $saveAsDraft = $request->input('intent') === 'draft';
         $data['status'] = $user->role === 'client' && ! $saveAsDraft
-            ? 'awaiting_payment'
+            ? 'pending_review'
             : 'draft';
         $contract = $user->contracts()->create($data);
 
-        $continueToPayment = $user->role === 'client' && ! $saveAsDraft;
-        $redirectRoute = $continueToPayment
-            ? 'contracts.payment'
-            : 'contracts.show';
+        $redirectRoute = 'contracts.show';
 
         return redirect()->route($redirectRoute, $contract)
-            ->with('success', $continueToPayment
-                ? 'Contract created. Continue to payment; the final PDF is available after payment is confirmed.'
-                : 'Contract draft saved successfully.');
+            ->with('success', $saveAsDraft
+                ? 'Kontrak berhasil disimpan sebagai draf.'
+                : 'Kontrak diajukan kepada Vendor dan sedang menunggu persetujuan.');
     }
 
-    public function show(Request $request, int $contract): View
+    public function show(
+        Request $request,
+        int $contract,
+        VendorApprovalStatus $vendorApprovalStatus,
+        ContractActivationService $activation,
+    ): View
     {
         $user = $this->contractParticipant($request);
 
-        return view('contracts.show', ['contract' => $this->findForUser($user, $contract)]);
+        $record = $this->findForUser($user, $contract);
+        $record = $activation->synchronize($record);
+        $vendorDecision = $vendorApprovalStatus->resolve($record);
+        $isContractLocked = $this->contractIsLocked($record, $vendorApprovalStatus);
+
+        return view('contracts.show', [
+            'contract' => $record,
+            'canEditContract' => $user->role === 'client' && ! $isContractLocked,
+            'isContractLocked' => $isContractLocked,
+            'hasVendorApproved' => $vendorApprovalStatus->hasEverBeenApproved($record),
+            'vendorDecision' => $vendorDecision,
+            'paymentStatus' => StatusPresenter::paymentLabel(
+                $record->payments()->latest('payment_id')->value('status'),
+            ),
+        ]);
     }
 
-    public function edit(Request $request, int $contract): View
+    public function edit(
+        Request $request,
+        int $contract,
+        VendorApprovalStatus $vendorApprovalStatus,
+    ): View
     {
         $user = $this->contractParticipant($request);
         $record = $this->findForUser($user, $contract);
-        $vendorId = $user->role === 'client' ? $record->vendor_id : $record->client_id;
-        $catalogProducts = $user->role === 'client'
-            ? Product::query()->where('vendor_id', $vendorId)->where('status', 'active')->where('stock', '>', 0)->orderBy('name')->get()
-            : collect();
+        abort_unless(
+            ! $this->contractIsLocked($record, $vendorApprovalStatus),
+            409,
+            'Kontrak yang sudah disetujui Vendor atau tercatat pada blockchain tidak dapat diubah.',
+        );
 
         return view('contracts.form', [
             'contract' => $record,
             'counterparties' => $this->counterparties($user),
             'counterpartyRole' => $user->role === 'vendor' ? 'client' : 'vendor',
             'selectedCounterpartyId' => null,
-            'catalogProducts' => $catalogProducts,
         ]);
     }
 
-    public function update(Request $request, int $contract): RedirectResponse
+    public function update(
+        Request $request,
+        int $contract,
+        VendorApprovalStatus $vendorApprovalStatus,
+    ): RedirectResponse
     {
         $user = $this->contractParticipant($request);
-        $record = $this->findForUser($user, $contract);
+        $existingRecord = $this->findForUser($user, $contract);
+        abort_unless(
+            ! $this->contractIsLocked($existingRecord, $vendorApprovalStatus),
+            409,
+            'Kontrak yang sudah disetujui Vendor atau tercatat pada blockchain tidak dapat diubah.',
+        );
+
         $data = $this->validatedContract($request);
         $counterpartyId = $data['counterparty_id'];
         unset($data['counterparty_id']);
         $data[$user->role === 'vendor' ? 'client_id' : 'vendor_id'] = $counterpartyId;
-        $record->update($data);
+        $record = DB::transaction(function () use ($user, $contract, $data, $vendorApprovalStatus): Contract {
+            $record = $user->contracts()
+                ->whereKey($contract)
+                ->lockForUpdate()
+                ->firstOrFail();
+            abort_unless(
+                ! $this->contractIsLocked($record, $vendorApprovalStatus),
+                409,
+                'Kontrak yang sudah disetujui Vendor atau tercatat pada blockchain tidak dapat diubah.',
+            );
+            $record->update($data);
 
-        return redirect()->route('contracts.show', $record)->with('success', 'Contract updated successfully.');
+            return $record;
+        });
+
+        return redirect()->route('contracts.show', $record)->with('success', 'Kontrak berhasil diperbarui.');
     }
 
-    public function updateStatus(Request $request, int $contract): RedirectResponse
+    public function updateStatus(
+        Request $request,
+        int $contract,
+        ContractActivationService $activation,
+    ): RedirectResponse
     {
         $user = $this->contractParticipant($request);
         abort_unless($user->role === 'vendor', 403, 'Only vendors can review contract status.');
@@ -150,7 +207,7 @@ class ContractController extends Controller
         ]);
         $record = $this->findForUser($user, $contract);
         abort_unless(in_array($record->status, ['draft', 'pending_review', 'revision'], true), 409, 'Contract cannot be reviewed in its current status.');
-        $record->update(['status' => $data['status']]);
+        $activation->recordVendorDecision($record, $data['status'], (int) $user->user_id);
 
         return back()->with('success', 'Contract status updated.');
     }
@@ -166,6 +223,27 @@ class ContractController extends Controller
     private function findForUser(User $user, int $contract): Contract
     {
         return $user->contracts()->with(['client', 'vendor'])->findOrFail($contract);
+    }
+
+    private function contractIsLocked(
+        Contract $contract,
+        VendorApprovalStatus $vendorApprovalStatus,
+    ): bool
+    {
+        if ($vendorApprovalStatus->hasEverBeenApproved($contract)) {
+            return true;
+        }
+
+        $storedHash = $contract->getAttribute('document_hash');
+        if (is_string($storedHash) && preg_match('/^[a-f0-9]{64}$/i', $storedHash) === 1) {
+            return true;
+        }
+
+        return Schema::hasTable('sepolia_document_records')
+            && DB::table('sepolia_document_records')
+                ->where('contract_id', $contract->contract_id)
+                ->whereNotNull('tx_hash')
+                ->exists();
     }
 
     private function counterparties(User $user)
@@ -216,7 +294,7 @@ class ContractController extends Controller
             'delivery_time' => ['nullable', 'string', 'max:50'],
             'delivery_address' => ['nullable', 'string', 'max:5000'],
             'delivery_notes' => ['nullable', 'string', 'max:5000'],
-            'payment_scheme' => ['nullable', 'string', 'max:30'],
+            'payment_scheme' => ['nullable', 'string', Rule::in(['full_payment', 'installment'])],
             'payment_due_date' => ['nullable', 'date'],
             'syarat_bayar' => ['nullable', 'string', 'max:10000'],
             'penalty_clause' => ['nullable', 'string', 'max:5000'],

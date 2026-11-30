@@ -97,6 +97,75 @@ class SepoliaDocumentRegistry
         return $value === '1';
     }
 
+    /**
+     * @return array{state: 'pending'|'confirmed'|'failed'|'mismatch', block_number: ?int, timestamp: ?int, event_document_hash: ?string}
+     */
+    public function inspectTransaction(string $transactionHash, string $documentHash): array
+    {
+        if (preg_match('/^0x[a-f0-9]{64}$/i', $transactionHash) !== 1) {
+            throw new InvalidArgumentException('A transaction hash must be exactly 32 bytes of hexadecimal data.');
+        }
+
+        $receipt = $this->rpc('eth_getTransactionReceipt', [$transactionHash], $this->rpcUrl());
+        if ($receipt === null) {
+            return ['state' => 'pending', 'block_number' => null, 'timestamp' => null, 'event_document_hash' => null];
+        }
+        if (! is_array($receipt) || ! is_string($receipt['status'] ?? null)) {
+            throw new RuntimeException('Sepolia RPC returned an invalid transaction receipt.');
+        }
+        if (strtolower($receipt['status']) !== '0x1') {
+            return ['state' => 'failed', 'block_number' => null, 'timestamp' => null, 'event_document_hash' => null];
+        }
+
+        $contractAddress = strtolower($this->contractAddress());
+        $eventDocumentHash = null;
+        foreach (($receipt['logs'] ?? []) as $log) {
+            if (! is_array($log) || strtolower((string) ($log['address'] ?? '')) !== $contractAddress) {
+                continue;
+            }
+
+            foreach ([...($log['topics'] ?? []), (string) ($log['data'] ?? '')] as $entry) {
+                if (! is_string($entry)) {
+                    continue;
+                }
+                preg_match_all('/(?:^|0x)([a-f0-9]{64})(?=$|[^a-f0-9])/i', $entry, $matches);
+                foreach ($matches[1] as $candidate) {
+                    $eventDocumentHash = strtolower($candidate);
+                    if (hash_equals(strtolower($documentHash), $eventDocumentHash)) {
+                        break 2;
+                    }
+                }
+            }
+        }
+
+        if ($eventDocumentHash === null || ! hash_equals(strtolower($documentHash), $eventDocumentHash)) {
+            return ['state' => 'mismatch', 'block_number' => null, 'timestamp' => null, 'event_document_hash' => $eventDocumentHash];
+        }
+        if (! $this->verifyDocument($documentHash)) {
+            return ['state' => 'mismatch', 'block_number' => null, 'timestamp' => null, 'event_document_hash' => $eventDocumentHash];
+        }
+
+        $blockNumber = $receipt['blockNumber'] ?? null;
+        if (! is_string($blockNumber) || preg_match('/^0x[0-9a-f]+$/i', $blockNumber) !== 1) {
+            throw new RuntimeException('Sepolia RPC returned an invalid receipt block number.');
+        }
+        $block = $this->rpc('eth_getBlockByNumber', [$blockNumber, false], $this->rpcUrl());
+        $timestamp = is_array($block) && is_string($block['timestamp'] ?? null)
+            && preg_match('/^0x[0-9a-f]+$/i', $block['timestamp']) === 1
+                ? hexdec($block['timestamp'])
+                : null;
+        if (! is_int($timestamp) && ! is_float($timestamp)) {
+            throw new RuntimeException('Sepolia RPC did not return the transaction block timestamp.');
+        }
+
+        return [
+            'state' => 'confirmed',
+            'block_number' => hexdec($blockNumber),
+            'timestamp' => (int) $timestamp,
+            'event_document_hash' => $eventDocumentHash,
+        ];
+    }
+
     private function calldata(string $signature, string $documentHash): string
     {
         return '0x'.substr(Keccak::hash($signature, 256), 0, 8).$documentHash;

@@ -12,6 +12,7 @@ import {
 const initializeApp = () => {
     initializeDisplayPreferences();
     initializeLoadingButtons();
+    initializeRoleFields();
 
     const form = document.querySelector('.contract-editor');
     if (form) {
@@ -22,6 +23,24 @@ const initializeApp = () => {
         initializeSettingsPreferences(preferencesForm);
     });
 };
+
+function initializeRoleFields() {
+    const roleSelect = document.querySelector('.register-form select[name="role"]');
+    if (!roleSelect) return;
+
+    const sync = () => {
+        const isVendor = roleSelect.value === 'vendor';
+        document.querySelectorAll('[data-role-vendor-field]').forEach((field) => {
+            field.hidden = !isVendor;
+            field.querySelectorAll('input').forEach((input) => {
+                input.required = isVendor;
+            });
+        });
+    };
+
+    roleSelect.addEventListener('change', sync);
+    sync();
+}
 
 function initializeLoadingButtons() {
     document.querySelectorAll('form').forEach((form) => {
@@ -59,6 +78,7 @@ function initializeContractEditor(form) {
     const items = form.querySelector('[data-contract-items]');
     const totalInput = form.querySelector('[data-contract-total]');
     const vendorInput = form.querySelector('[data-contract-vendor]');
+    const itemTemplate = form.querySelector('[data-contract-item-template]');
     const existingIndices = [...items.querySelectorAll('[data-contract-item] input[name]')]
         .map((input) => Number(input.name.match(/^items\[(\d+)\]/)?.[1]))
         .filter(Number.isInteger);
@@ -121,27 +141,13 @@ function initializeContractEditor(form) {
     };
 
     const addItem = () => {
-        const row = document.createElement('div');
-        row.className = 'contract-item-row';
-        row.dataset.contractItem = '';
-        row.innerHTML = `
-            <label class="form-field item-name-field">
-                <span>Product Name</span>
-                <input type="text" name="items[${nextIndex}][name]" maxlength="150" placeholder="Product or service">
-            </label>
-            <label class="form-field item-unit-field">
-                <span>Unit</span>
-                <input type="text" name="items[${nextIndex}][unit]" maxlength="30" placeholder="pcs">
-            </label>
-            <label class="form-field item-quantity-field">
-                <span>Quantity</span>
-                <input type="number" name="items[${nextIndex}][quantity]" data-item-quantity min="0.01" step="0.01" placeholder="1">
-            </label>
-            <label class="form-field item-price-field">
-                <span>Unit Price (IDR)</span>
-                <input type="number" name="items[${nextIndex}][unit_price]" data-item-price min="0.01" step="0.01" placeholder="0">
-            </label>
-            <button class="item-remove-button" type="button" aria-label="Remove product">×</button>`;
+        if (!itemTemplate) throw new Error('Templat produk kontrak tidak tersedia.');
+
+        const rowTemplate = document.createElement('template');
+        rowTemplate.innerHTML = itemTemplate.innerHTML.replaceAll('__INDEX__', String(nextIndex)).trim();
+        const row = rowTemplate.content.firstElementChild;
+        if (!row) throw new Error('Templat produk kontrak tidak valid.');
+
         items.append(row);
         nextIndex += 1;
         applyDisplayPreferences();
@@ -156,26 +162,6 @@ function initializeContractEditor(form) {
             window.location.assign(url.toString());
         });
     }
-    const catalogSelect = form.querySelector('[data-catalog-product]');
-    catalogSelect?.addEventListener('change', () => {
-        const option = catalogSelect.selectedOptions[0];
-        if (!option || !option.dataset.name) return;
-
-        addItem();
-        const row = items.querySelector('[data-contract-item]:last-child');
-        if (!row) return;
-        const nameInput = row.querySelector('[name$="[name]"]');
-        const quantityInput = row.querySelector('[data-item-quantity]');
-        const priceInput = row.querySelector('[data-item-price]');
-        if (nameInput) nameInput.value = option.dataset.name;
-        if (quantityInput) {
-            quantityInput.value = '1';
-            quantityInput.max = option.dataset.stock || '';
-        }
-        if (priceInput) priceInput.value = option.dataset.price;
-        recalculateTotal();
-        applyDisplayPreferences();
-    });
     items.addEventListener('input', recalculateTotal);
     items.addEventListener('click', (event) => {
         if (event.target.closest('.item-remove-button')) {

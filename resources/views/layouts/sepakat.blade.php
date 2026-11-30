@@ -7,12 +7,7 @@
     <div class="dashboard-shell">
         <aside class="dashboard-sidebar" aria-label="Navigasi utama">
             <a class="dashboard-brand" href="{{ auth()->user()?->role === 'vendor' ? route('vendor.dashboard') : route('dashboard') }}" aria-label="SEPAKAT dashboard">
-                <span class="brand-mark" aria-hidden="true">
-                    <svg viewBox="0 0 24 24" fill="none">
-                        <path d="M7 3.75h7.2L19 8.6v11.65H7a2 2 0 0 1-2-2v-12.5a2 2 0 0 1 2-2Z" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/>
-                        <path d="M14 4v5h5M9 13h6m-6 3h6" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
-                    </svg>
-                </span>
+                <x-app-logo size="sm" />
                 <span>SEPAKAT</span>
             </a>
 
@@ -31,10 +26,6 @@
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8M3 3v5h5m4-1v5l3 2"/></svg>
                         <span>{{ __('pages.navigation.payments_received') }}</span>
                     </a>
-                    <a class="nav-link {{ request()->routeIs('vendor.catalog*') ? 'is-active' : '' }}" href="{{ route('vendor.catalog') }}" aria-label="Katalog Produk" @if (request()->routeIs('vendor.catalog*')) aria-current="page" @endif>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h16v16H4zM4 9h16M9 9v11"/></svg>
-                        <span>{{ __('pages.navigation.catalog') }}</span>
-                    </a>
                 @else
                     <a class="nav-link {{ request()->routeIs('dashboard') ? 'is-active' : '' }}" href="{{ route('dashboard') }}" aria-label="Dashboard" @if (request()->routeIs('dashboard')) aria-current="page" @endif>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 9 9h-9V3Zm2 0v7h7a9 9 0 0 0-7-7Z"/></svg>
@@ -51,10 +42,6 @@
                     <a class="nav-link {{ request()->routeIs('payments.*') ? 'is-active' : '' }}" href="{{ route('payments.index') }}" aria-label="Riwayat Pembayaran" @if (request()->routeIs('payments.*')) aria-current="page" @endif>
                         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8M3 3v5h5m4-1v5l3 2"/></svg>
                         <span>{{ __('pages.navigation.payment_history') }}</span>
-                    </a>
-                    <a class="nav-link {{ request()->routeIs('verification.*') ? 'is-active' : '' }}" href="{{ route('verification.show') }}" aria-label="Verifikasi" @if (request()->routeIs('verification.*')) aria-current="page" @endif>
-                        <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.1 1.2-2.1 1.5-2.1 3M12 17h.01"/></svg>
-                        <span>{{ __('pages.navigation.verification') }}</span>
                     </a>
                 @endif
             </nav>
@@ -90,7 +77,7 @@
                 @else
                     <span class="account-avatar" aria-hidden="true">T</span>
                     <span class="account-copy"><strong>Pratinjau Tamu</strong><small>Masuk untuk mengelola kontrak</small></span>
-                    <a class="guest-login-link" href="{{ route('login') }}">Masuk</a>
+                    <x-button href="{{ route('login') }}" variant="primary" size="sm">Masuk</x-button>
                 @endauth
             </div>
         </aside>
@@ -110,13 +97,6 @@
                 @endauth
                 <div class="topbar-actions">
                     @auth
-                        <x-button variant="ghost" size="sm" class="topbar-icon-button" aria-label="{{ __('pages.navigation.notifications') }}" disabled>
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg>
-                            <span class="notification-dot" aria-hidden="true"></span>
-                        </x-button>
-                        <x-button variant="ghost" size="sm" class="topbar-icon-button" aria-label="{{ __('pages.navigation.help') }}" disabled>
-                            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9a2.5 2.5 0 1 1 4.5 1.5c-1.1 1.2-2.1 1.5-2.1 3M12 17h.01"/></svg>
-                        </x-button>
                         <a class="profile-avatar" href="{{ auth()->user()->role === 'vendor' ? route('vendor.settings') : route('profile.show') }}" title="Lihat profil {{ auth()->user()->user_name }}" aria-label="Buka profil {{ auth()->user()->user_name }}">
                             {{ mb_strtoupper(mb_substr(auth()->user()->user_name, 0, 1)) }}
                         </a>

@@ -6,7 +6,7 @@
             <h2 id="{{ $id }}-title">{{ $title }}</h2>
             @if ($description)<p>{{ $description }}</p>@endif
         </div>
-        <button class="ui-modal-close" type="button" data-modal-close aria-label="{{ __('pages.modal.close') }}">×</button>
+        <x-button class="ui-modal-close" variant="ghost" size="sm" type="button" data-modal-close aria-label="{{ __('pages.modal.close') }}">×</x-button>
     </div>
     <div class="ui-modal-content">{{ $slot }}</div>
 </dialog>

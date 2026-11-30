@@ -10,7 +10,7 @@
         </a>
         <span aria-hidden="true">/</span>
         <span>Dokumen Kontrak</span>
-        @if (in_array($contract->status, ['paid', 'completed'], true))
+        @if ($canDownloadPdf)
             <x-button href="{{ route('contracts.payment.result', $contract) }}" variant="ghost" size="sm">Status Pembayaran</x-button>
         @endif
     </nav>
@@ -20,7 +20,7 @@
             <h1>Dokumen Kontrak</h1>
             <p>Pratinjau kontrak, nilai transaksi, ketentuan, dan bukti integritas data.</p>
         </div>
-        @if (in_array($contract->status, ['paid', 'completed'], true))
+        @if ($canDownloadPdf)
             <x-button href="{{ route('contracts.document.download', $contract) }}" variant="primary">Unduh PDF</x-button>
         @else
             <x-button type="button" variant="primary" onclick="window.print()">Cetak / Simpan PDF</x-button>
@@ -33,13 +33,13 @@
 
     <article class="contract-document">
         <header class="document-header">
-            <div class="document-brand"><span class="document-brand-mark">S</span><span>SEPAKAT<small>PERJANJIAN PENGADAAN</small></span></div>
+            <div class="document-brand"><x-app-logo size="lg" /><span>SEPAKAT<small>PERJANJIAN PENGADAAN</small></span></div>
             <div class="document-code"><small>NOMOR KONTRAK</small><strong>{{ $contract->contract_code }}</strong><small>Versi {{ $contract->versi ?: 1 }}</small></div>
         </header>
 
         <div class="document-status-line">
-            <x-status-badge :status="$contract->status" />
-            <span>Dibuat {{ $contract->created_at?->translatedFormat('d F Y') ?: '—' }}@if ($payment) · Pembayaran terkonfirmasi @endif</span>
+            <x-status-badge :status="$contract->display_status" />
+            <span>Status Pembayaran: {{ $paymentStatus }} · Dibuat {{ $contract->created_at ? $contract->created_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : '—' }}</span>
         </div>
 
         <h1 class="document-title">{{ $contract->contract_name }}</h1>
@@ -52,7 +52,7 @@
         <section class="document-section">
             <h2><span>01</span> Identitas Para Pihak</h2>
             <div class="document-parties">
-                <div><small>PIHAK PERTAMA · KLIEN / PEMBELI</small><strong>{{ $client?->business_name ?: $client?->user_name ?: '—' }}</strong><span>Nama akun: {{ $client?->user_name ?: '—' }}</span><span>Email: {{ $client?->user_email ?: '—' }}</span><span>NIB: {{ $client?->nib ?: 'Tidak tersedia' }}</span><span>Alamat: {{ $client?->business_address ?: 'Tidak tersedia' }}</span></div>
+                <div><small>PIHAK PERTAMA · KLIEN / PEMBELI</small><strong>{{ $client?->business_name ?: $client?->user_name ?: '—' }}</strong><span>Nama akun: {{ $client?->user_name ?: '—' }}</span><span>Email: {{ $client?->user_email ?: '—' }}</span><span>Alamat: {{ $client?->business_address ?: 'Tidak tersedia' }}</span></div>
                 <div><small>PIHAK KEDUA · VENDOR / PENYEDIA</small><strong>{{ $vendor?->business_name ?: $vendor?->user_name ?: '—' }}</strong><span>Nama akun: {{ $vendor?->user_name ?: '—' }}</span><span>Email: {{ $vendor?->user_email ?: '—' }}</span><span>NIB: {{ $vendor?->nib ?: 'Tidak tersedia' }}</span><span>Alamat: {{ $vendor?->business_address ?: 'Tidak tersedia' }}</span></div>
             </div>
         </section>
@@ -62,8 +62,9 @@
             <div class="document-facts">
                 <div><small>TANGGAL MULAI</small><strong>{{ $contract->start_date?->translatedFormat('d F Y') ?: 'Belum ditentukan' }}</strong></div>
                 <div><small>TANGGAL BERAKHIR</small><strong>{{ $contract->end_date?->translatedFormat('d F Y') ?: 'Belum ditentukan' }}</strong></div>
-                <div><small>STATUS KONTRAK</small><strong>{{ \App\Support\StatusPresenter::label($contract->status) }}</strong></div>
-                <div><small>PERSETUJUAN VENDOR</small><strong>{{ $contract->waktu_acc?->translatedFormat('d F Y H:i') ?: 'Belum tercatat' }}</strong></div>
+                <div><small>STATUS KONTRAK</small><strong>{{ \App\Support\StatusPresenter::label($contract->display_status) }}</strong></div>
+                <div><small>STATUS PEMBAYARAN</small><strong>{{ $paymentStatus }}</strong></div>
+                <div><small>PERSETUJUAN VENDOR</small><strong>{{ $vendorDecisionStatus === 'approved' ? 'Disetujui' : ($vendorDecisionStatus === 'rejected' ? 'Ditolak' : 'Menunggu Persetujuan') }}@if (in_array($vendorDecisionStatus, ['approved', 'rejected'], true)) · {{ $approvalAt ? $approvalAt->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : 'Belum tersedia' }}@endif</strong></div>
             </div>
         </section>
 
@@ -109,35 +110,56 @@
                 <div><dt>Klausul penalti</dt><dd class="document-preserve">{{ $contract->penalty_clause ?: 'Tidak dicantumkan.' }}</dd></div>
             </dl>
             @if ($payment)
-                <div class="document-payment-proof"><strong>Pembayaran terkonfirmasi</strong><span>Pesanan {{ $payment->order_id }} · {{ \App\Support\StatusPresenter::label($payment->provider) }} · {{ $payment->paid_at?->translatedFormat('d F Y H:i') ?: 'Waktu tidak tersedia' }}</span><strong>Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</strong></div>
+                <div class="document-payment-proof"><strong>Dibayar</strong><span>Pesanan {{ $payment->order_id }} · {{ \App\Support\StatusPresenter::label($payment->provider) }} · {{ $payment->paid_at ? $payment->paid_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : 'Belum tersedia' }}</span><strong>Rp {{ number_format((float) $payment->amount, 0, ',', '.') }}</strong></div>
             @endif
         </section>
 
         <section class="document-section">
             <h2><span>06</span> Konfirmasi Para Pihak</h2>
-            <div class="document-signatures">
-                <div><span>PIHAK PERTAMA · KLIEN</span><strong>{{ $client?->business_name ?: $client?->user_name ?: '—' }}</strong><small>Tanda tangan elektronik belum tersedia pada aplikasi.</small></div>
-                <div><span>PIHAK KEDUA · VENDOR</span><strong>{{ $vendor?->business_name ?: $vendor?->user_name ?: '—' }}</strong><small>Status persetujuan: {{ \App\Support\StatusPresenter::label($contract->status) }}. Tanda tangan elektronik belum tersedia.</small></div>
+            <div class="document-party-confirmation">
+                <div>
+                    <span>PIHAK PERTAMA · KLIEN</span>
+                    <strong>{{ $client?->business_name ?: $client?->user_name ?: '—' }}</strong>
+                    <small>Mengajukan kontrak: {{ $contract->created_at ? $contract->created_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : 'Belum tersedia' }}</small>
+                    @if ($payment)<small>Pembayaran dikonfirmasi: {{ $payment->paid_at ? $payment->paid_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : 'Belum tersedia' }}</small>@endif
+                </div>
+                <div>
+                    <span>PIHAK KEDUA · VENDOR</span>
+                    <strong>{{ $vendor?->business_name ?: $vendor?->user_name ?: '—' }}</strong>
+                    @if ($vendorDecisionStatus === 'approved')
+                        <small>Disetujui: {{ $approvalAt ? $approvalAt->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : 'Belum tersedia' }}</small>
+                    @elseif ($vendorDecisionStatus === 'rejected')
+                        <small>Ditolak: {{ $approvalAt ? $approvalAt->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : 'Belum tersedia' }}</small>
+                    @else
+                        <small>Menunggu Persetujuan</small>
+                    @endif
+                </div>
             </div>
         </section>
 
         <section class="document-section document-audit">
             <h2><span>07</span> Integritas Kriptografis &amp; Jejak Audit Sepolia</h2>
             <div class="document-hash-label">Hash SHA-256 dari data kontrak</div>
-            <code class="document-hash">{{ $documentHash }}</code>
+            <code class="document-hash">{{ $documentHash ?: 'Digest tersedia setelah pembayaran terverifikasi.' }}</code>
             <div class="document-blockchain-status">
                 @if ($blockchainVerified)
-                    <strong class="is-verified">Hash cocok dengan record transaksi tersimpan.</strong>
-                    <span>Status record: {{ \App\Support\StatusPresenter::label($blockchainRecord->status ?: 'unknown') }}</span>
-                    <a href="https://sepolia.etherscan.io/tx/{{ $blockchainRecord->tx_hash }}" target="_blank" rel="noopener noreferrer">Lihat transaksi Sepolia · {{ $blockchainRecord->tx_hash }}</a>
-                @elseif ($blockchainTransactionMatches)
-                    <strong>Transaksi sudah dikirim ke Sepolia; menunggu konfirmasi jaringan atau verifikasi digest.</strong>
-                    <span>Status record: {{ \App\Support\StatusPresenter::label($blockchainRecord->status) }}</span>
-                    <a href="https://sepolia.etherscan.io/tx/{{ $blockchainRecord->tx_hash }}" target="_blank" rel="noopener noreferrer">Periksa transaksi Sepolia · {{ $blockchainRecord->tx_hash }}</a>
+                    <strong class="is-verified">Tercatat {{ $blockchainRecord->waktu ? \Illuminate\Support\Carbon::parse($blockchainRecord->waktu)->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : 'pada waktu yang tidak tersedia' }}</strong>
+                    <span>Nomor blok: {{ $blockchainRecord->block_number ?? 'Tidak tersedia' }}</span>
+                    <span>Hash transaksi: {{ $blockchainRecord->tx_hash }}</span>
+                    <a href="https://sepolia.etherscan.io/tx/{{ $blockchainRecord->tx_hash }}" target="_blank" rel="noopener noreferrer">Lihat transaksi di Etherscan</a>
+                    <span>Digest cocok dengan hash pada receipt transaksi dan data kontrak.</span>
                 @elseif ($blockchainRecord?->status === 'failed')
-                    <strong>Pencatatan hash ke Sepolia gagal. Silakan coba lagi setelah konfigurasi server diperiksa.</strong>
+                    <strong>Pencatatan ke blockchain gagal.</strong>
+                @elseif ($blockchainMismatch || $blockchainRecord?->status === 'mismatch')
+                    <strong>Digest atau hash pada receipt tidak cocok dengan digest tersimpan.</strong>
+                @elseif ($blockchainPending)
+                    <strong>Menunggu konfirmasi blockchain.</strong>
+                    <span>Hash transaksi: {{ $blockchainRecord->tx_hash }}</span>
+                    <a href="https://sepolia.etherscan.io/tx/{{ $blockchainRecord->tx_hash }}" target="_blank" rel="noopener noreferrer">Periksa transaksi di Etherscan</a>
+                @elseif ($blockchainRecord?->status === 'submitting')
+                    <strong>Transaksi belum dikirim.</strong>
                 @else
-                    <strong>Belum ada transaksi Sepolia tervalidasi yang cocok dengan digest dokumen ini.</strong>
+                    <strong>Belum dikirim ke blockchain.</strong>
                 @endif
             </div>
         </section>

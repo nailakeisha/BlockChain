@@ -6,7 +6,7 @@ const DEFAULT_PREFERENCES = {
     date_format: 'DD/MM/YYYY',
 };
 
-const validTimezones = ['Asia/Jakarta', 'Asia/Makassar', 'Asia/Jayapura'];
+const validTimezones = ['Asia/Jakarta'];
 const sourceTextNodes = new WeakMap();
 const sourceAttributes = new WeakMap();
 let sourceDocumentTitle;
@@ -23,7 +23,6 @@ const indonesian = {
     Pengaturan: 'Pengaturan',
     'Search contracts or vendors...': 'Cari kontrak atau vendor...',
     'Sign in to search contracts...': 'Masuk untuk mencari kontrak...',
-    Notifications: 'Notifikasi',
     Help: 'Bantuan',
     'Sign in': 'Masuk',
     Register: 'Daftar',
@@ -37,7 +36,6 @@ const indonesian = {
     'Profile photo not set': 'Foto profil belum diatur',
     'Client account': 'Akun klien',
     'Vendor account': 'Akun vendor',
-    'Admin account': 'Akun admin',
     'Welcome back,': 'Selamat datang kembali,',
     'Welcome to SEPAKAT': 'Selamat datang di SEPAKAT',
     'Laravel has an incredibly rich ecosystem.': 'Laravel memiliki ekosistem yang sangat luas.',
@@ -306,7 +304,6 @@ const indonesian = {
     'Status saat ini:': 'Status saat ini:',
     'Buka Halaman Verifikasi': 'Buka Halaman Verifikasi',
     'Pengaturan': 'Pengaturan',
-    'Kelola preferensi tampilan dan notifikasi pada browser ini.': 'Kelola preferensi tampilan dan notifikasi pada browser ini.',
     'Preferensi disimpan di browser ini': 'Preferensi disimpan di browser ini',
     Bahasa: 'Bahasa',
     'Bahasa Indonesia (ID)': 'Bahasa Indonesia (ID)',
@@ -330,12 +327,6 @@ const indonesian = {
     'Preferensi tersimpan di browser ini.': 'Preferensi tersimpan di browser ini.',
     'Preferensi lokal tidak dapat dibaca pada browser ini.': 'Preferensi lokal tidak dapat dibaca pada browser ini.',
     'Preferensi gagal disimpan. Periksa izin penyimpanan browser.': 'Preferensi gagal disimpan. Periksa izin penyimpanan browser.',
-    'Preferensi Notifikasi': 'Preferensi Notifikasi',
-    'Toggle disimpan di browser ini dan belum mengubah pengiriman email server.': 'Toggle disimpan di browser ini dan belum mengubah pengiriman email server.',
-    'Ringkasan aktivitas': 'Ringkasan aktivitas',
-    'Preferensi pengingat aktivitas kontrak.': 'Preferensi pengingat aktivitas kontrak.',
-    'Pembaruan kontrak': 'Pembaruan kontrak',
-    'Preferensi notifikasi perubahan status kontrak.': 'Preferensi notifikasi perubahan status kontrak.',
     'Status verifikasi': 'Status verifikasi',
     'Preferensi pengingat status dokumen legal.': 'Preferensi pengingat status dokumen legal.',
     'Pengingat jatuh tempo': 'Pengingat jatuh tempo',
@@ -345,10 +336,6 @@ const indonesian = {
     'Data profil dan dokumen legal': 'Data profil dan dokumen legal',
     'Data tersimpan pada tabel akun yang digunakan aplikasi. Dokumen NIB diunduh melalui rute privat dan memerlukan login.': 'Data tersimpan pada tabel akun yang digunakan aplikasi. Dokumen NIB diunduh melalui rute privat dan memerlukan login.',
     'Lihat Profil Bisnis': 'Lihat Profil Bisnis',
-    'Penghapusan akun': 'Penghapusan akun',
-    'Penonaktifan akun dan penghapusan data belum tersedia. Hubungi administrator sebelum meminta perubahan permanen pada akun.': 'Penonaktifan akun dan penghapusan data belum tersedia. Hubungi administrator sebelum meminta perubahan permanen pada akun.',
-    'Verifikasi Akun': 'Verifikasi Akun',
-    'Status saat ini': 'Status saat ini',
     'Verifikasi Identitas Bisnis': 'Verifikasi Identitas Bisnis',
     'Periksa data usaha dan kirim dokumen NIB untuk proses pemeriksaan.': 'Periksa data usaha dan kirim dokumen NIB untuk proses pemeriksaan.',
     'Pemeriksaan dokumen': 'Pemeriksaan dokumen',
@@ -496,7 +483,6 @@ const indonesianOnly = {
     'Foto profil belum diatur': 'Profile photo not set',
     'Akun klien': 'Client account',
     'Akun vendor': 'Vendor account',
-    'Akun admin': 'Admin account',
     'Status saat ini': 'Current status',
     Pengaturan: 'Settings',
     'Informasi Usaha': 'Business Information',
@@ -538,7 +524,7 @@ const indonesianOnly = {
     'Status dokumen legal usaha.': 'Business legal document status.',
     'Status saat ini:': 'Current status:',
     'Buka Halaman Verifikasi': 'Open Verification Page',
-    'Kelola preferensi tampilan dan notifikasi pada browser ini.': 'Manage display and notification preferences in this browser.',
+    'Kelola preferensi tampilan pada browser ini.': 'Manage display preferences in this browser.',
     'Preferensi disimpan di browser ini': 'Preferences are saved in this browser',
     Bahasa: 'Language',
     'Bahasa Indonesia (ID)': 'Indonesian (ID)',
@@ -554,12 +540,6 @@ const indonesianOnly = {
     'Preferensi tersimpan di browser ini.': 'Preferences saved in this browser.',
     'Preferensi lokal tidak dapat dibaca pada browser ini.': 'Local preferences cannot be read in this browser.',
     'Preferensi gagal disimpan. Periksa izin penyimpanan browser.': 'Could not save preferences. Check browser storage permissions.',
-    'Preferensi Notifikasi': 'Notification Preferences',
-    'Toggle disimpan di browser ini dan belum mengubah pengiriman email server.': 'Toggles are saved in this browser and do not change server email delivery.',
-    'Ringkasan aktivitas': 'Activity summary',
-    'Preferensi pengingat aktivitas kontrak.': 'Contract activity reminder preference.',
-    'Pembaruan kontrak': 'Contract updates',
-    'Preferensi notifikasi perubahan status kontrak.': 'Notifications for contract status changes.',
     'Status verifikasi': 'Verification status',
     'Preferensi pengingat status dokumen legal.': 'Legal document status reminder preference.',
     'Pengingat jatuh tempo': 'Due date reminders',
@@ -569,8 +549,6 @@ const indonesianOnly = {
     'Data profil dan dokumen legal': 'Profile data and legal documents',
     'Data tersimpan pada tabel akun yang digunakan aplikasi. Dokumen NIB diunduh melalui rute privat dan memerlukan login.': 'Data is stored in the account table used by the app. NIB documents are downloaded through a private, login-protected route.',
     'Lihat Profil Bisnis': 'View Business Profile',
-    'Penghapusan akun': 'Account deletion',
-    'Penonaktifan akun dan penghapusan data belum tersedia. Hubungi administrator sebelum meminta perubahan permanen pada akun.': 'Account deactivation and data deletion are not available. Contact an administrator before requesting permanent account changes.',
     'Verifikasi Akun': 'Account Verification',
     'Verifikasi Identitas Bisnis': 'Business Identity Verification',
     'Periksa data usaha dan kirim dokumen NIB untuk proses pemeriksaan.': 'Review your business data and submit the NIB document for review.',
@@ -808,31 +786,42 @@ export function formatNumber(value, preferences = getDisplayPreferences()) {
 export function formatDate(value, preferences = getDisplayPreferences(), { kind = 'date', includeTime = false } = {}) {
     if (!value) return '';
 
+    if (includeTime) {
+        const date = new Date(value);
+        if (Number.isNaN(date.getTime())) return String(value);
+        const parts = new Intl.DateTimeFormat('id-ID', {
+            timeZone: 'Asia/Jakarta',
+            year: 'numeric',
+            month: 'long',
+            day: 'numeric',
+            hour: '2-digit',
+            minute: '2-digit',
+            hourCycle: 'h23',
+        }).formatToParts(date);
+        const part = (type) => parts.find((item) => item.type === type)?.value ?? '';
+
+        return `${part('day')} ${part('month')} ${part('year')}, ${part('hour')}:${part('minute')} WIB`;
+    }
+
     const dateOnly = kind === 'date' && /^\d{4}-\d{2}-\d{2}$/.test(String(value));
     let year;
     let month;
     let day;
-    let hours;
-    let minutes;
-
     if (dateOnly) {
         [year, month, day] = String(value).split('-');
     } else {
         const date = new Date(value);
         if (Number.isNaN(date.getTime())) return String(value);
         const parts = new Intl.DateTimeFormat(preferences.language === 'id' ? 'id-ID' : 'en-US', {
-            timeZone: preferences.timezone,
+            timeZone: 'Asia/Jakarta',
             year: 'numeric',
             month: '2-digit',
             day: '2-digit',
-            ...(includeTime ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' } : {}),
         }).formatToParts(date);
         const part = (type) => parts.find((item) => item.type === type)?.value ?? '';
         year = part('year');
         month = part('month');
         day = part('day');
-        hours = part('hour');
-        minutes = part('minute');
     }
 
     const formattedDate = preferences.date_format
@@ -840,7 +829,7 @@ export function formatDate(value, preferences = getDisplayPreferences(), { kind 
         .replace('MM', month)
         .replace('DD', day);
 
-    return includeTime ? `${formattedDate} ${hours}:${minutes}` : formattedDate;
+    return formattedDate;
 }
 
 function applyFormattedValues(preferences) {
@@ -870,7 +859,7 @@ function applyFormattedValues(preferences) {
             element.textContent = new Intl.DateTimeFormat(preferences.language === 'id' ? 'id-ID' : 'en-US', {
                 month: 'long',
                 year: 'numeric',
-                timeZone: preferences.timezone,
+                timeZone: 'Asia/Jakarta',
             }).format(date);
         }
     });

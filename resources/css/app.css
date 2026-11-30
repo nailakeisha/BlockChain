@@ -25,6 +25,9 @@
     --color-danger: #b91c1c;
     --color-info: #0369a1;
     --color-purple: #6d28d9;
+    --color-neutral: #64748b;
+    --color-neutral-soft: #f1f5f9;
+    --color-primary-soft: #dbeafe;
     --color-text: #1e293b;
     --color-text-muted: #64748b;
     --color-border: #e2e8f0;
@@ -40,15 +43,20 @@
     --radius-lg: .75rem;
     --radius-xl: 1rem;
     --radius-pill: 9999px;
+    --radius-control: var(--radius-md);
     --shadow-card: 0 2px 8px rgb(21 52 95 / 6%);
+    --shadow-panel: var(--shadow-card);
     --space-1: .25rem;
     --space-2: .5rem;
     --space-3: .75rem;
     --space-4: 1rem;
+    --space-5: 1.25rem;
     --space-6: 1.5rem;
     --space-8: 2rem;
+    --space-10: 2.5rem;
+    --space-12: 3rem;
     font-family: var(--font-family);
-    font-size: 14px;
+    font-size: var(--font-size-sm);
     color: var(--color-text);
     background: var(--color-background);
     font-synthesis: none;
@@ -105,19 +113,22 @@ body.dashboard-body {
     text-decoration: none;
 }
 
-.brand-mark {
-    display: grid;
+.app-logo {
+    display: block;
+    flex: 0 0 auto;
+    object-fit: contain;
+}
+.app-logo--sm {
     width: 28px;
     height: 32px;
-    place-items: center;
-    border-radius: 5px;
-    color: #1762f5;
-    background: #fff;
 }
-
-.brand-mark svg {
-    width: 19px;
-    height: 19px;
+.app-logo--md {
+    width: 28px;
+    height: 32px;
+}
+.app-logo--lg {
+    width: 34px;
+    height: 34px;
 }
 
 .dashboard-nav {
@@ -375,45 +386,6 @@ body.dashboard-body {
     border: 0;
     color: #6f7c90;
     background: transparent;
-}
-
-.topbar-icon-button {
-    position: relative;
-    display: grid;
-    width: 34px;
-    height: 34px;
-    flex: 0 0 34px;
-    place-items: center;
-    padding: 0;
-    border: 0;
-    border-radius: 8px;
-    color: #69778d;
-    background: transparent;
-}
-
-.topbar-icon-button svg {
-    width: 18px;
-    height: 18px;
-    fill: none;
-    stroke: currentColor;
-    stroke-width: 1.7;
-    stroke-linecap: round;
-    stroke-linejoin: round;
-}
-
-.topbar-icon-button:disabled {
-    opacity: .8;
-}
-
-.notification-dot {
-    position: absolute;
-    top: 7px;
-    right: 7px;
-    width: 6px;
-    height: 6px;
-    border: 1px solid #fff;
-    border-radius: 50%;
-    background: #e45252;
 }
 
 .topbar-divider {
@@ -829,6 +801,47 @@ button:disabled {
     min-height: 160px;
 }
 
+.vendor-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 0;
+}
+
+.vendor-avatar {
+    display: grid;
+    width: 34px;
+    height: 34px;
+    flex: 0 0 34px;
+    place-items: center;
+    border-radius: 50%;
+    color: #1761f5;
+    background: #eaf1ff;
+    font-size: 13px;
+    font-weight: 700;
+}
+
+.vendor-copy {
+    display: flex;
+    min-width: 0;
+    flex-direction: column;
+    gap: 3px;
+}
+
+.vendor-copy strong {
+    overflow: hidden;
+    color: #17345e;
+    font-size: 12px;
+    font-weight: 650;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.vendor-copy small {
+    color: #778397;
+    font-size: 10px;
+}
+
 .vendor-empty {
     display: grid;
     flex: 1;
@@ -1219,7 +1232,6 @@ button:disabled {
         gap: 8px;
     }
 
-    .topbar-icon-button,
     .topbar-divider {
         display: none;
     }
@@ -1886,14 +1898,6 @@ button:disabled {
     font-weight: 400;
 }
 
-.forgot-password-link {
-    justify-self: end;
-    margin-top: -8px;
-    color: #1761f5;
-    font-size: 9px;
-    text-decoration: none;
-}
-
 .auth-status {
     margin-top: 16px;
     padding: 10px 12px;
@@ -1914,11 +1918,6 @@ button:disabled {
     font-size: 15px;
     font-weight: 750;
     text-decoration: none;
-}
-
-.auth-brand .brand-mark {
-    color: #fff;
-    background: #1761f5;
 }
 
 .auth-card h1 {
@@ -2038,17 +2037,6 @@ button:disabled {
     .register-submit .primary-button {
         width: 100%;
     }
-}
-
-:root {
-    --color-neutral: #64748b;
-    --color-neutral-soft: #f1f5f9;
-    --color-primary-soft: #dbeafe;
-    --radius-control: var(--radius-md);
-    --shadow-panel: var(--shadow-card);
-    --space-5: 1.25rem;
-    --space-10: 2.5rem;
-    --space-12: 3rem;
 }
 
 html,
@@ -4428,15 +4416,6 @@ body.public-layout {
     letter-spacing: .8px;
 }
 
-.document-brand-mark {
-    display: grid;
-    width: 34px;
-    height: 34px;
-    place-items: center;
-    border-radius: 8px;
-    color: #fff;
-    background: #1761f5;
-}
 
 .document-code {
     display: grid;

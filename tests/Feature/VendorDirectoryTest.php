@@ -53,12 +53,17 @@ class VendorDirectoryTest extends TestCase
             ->assertSee('Bumi Foods')
             ->assertSee('Office Supplies')
             ->assertDontSee('Client Business')
-            ->assertDontSee($vendor->user_email);
+            ->assertDontSee($vendor->user_email)
+            ->assertDontSee('Terverifikasi')
+            ->assertDontSee('Menunggu Verifikasi')
+            ->assertDontSee('Belum Terverifikasi')
+            ->assertDontSee('Ditolak');
 
         $this->get(route('vendors.index', ['q' => 'Jakarta', 'category' => 'Office Supplies']))
             ->assertOk()
             ->assertSee('Northwind Supplies')
-            ->assertDontSee('Bumi Foods');
+            ->assertDontSee('Bumi Foods')
+            ->assertDontSee('Terverifikasi');
     }
 
     public function test_directory_shows_an_empty_state_when_no_vendors_match(): void
@@ -66,8 +71,8 @@ class VendorDirectoryTest extends TestCase
         $this->actingAs(User::factory()->create())
             ->get(route('vendors.index', ['q' => 'no matching vendor']))
             ->assertOk()
-            ->assertSee('No vendors match these filters')
-            ->assertSee('Clear filters');
+            ->assertSee('Tidak ada vendor yang sesuai dengan filter')
+            ->assertSee('Hapus Filter');
     }
 
     public function test_demo_vendor_seeder_adds_two_local_vendor_choices(): void

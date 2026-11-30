@@ -48,6 +48,46 @@ class SepoliaDocumentRegistryTest extends TestCase
         app(SepoliaDocumentRegistry::class)->verifyDocument('not-a-document-hash');
     }
 
+    public function test_it_requires_a_successful_receipt_matching_event_and_stored_document_hash(): void
+    {
+        $rpcUrl = 'https://sepolia.example.test/rpc';
+        $contractAddress = '0x'.str_repeat('b', 40);
+        $documentHash = str_repeat('a', 64);
+        config()->set('services.sepolia.rpc_url', $rpcUrl);
+        config()->set('services.sepolia.contract_address', $contractAddress);
+
+        Http::fake(function (Request $request) use ($contractAddress, $documentHash, $rpcUrl) {
+            $result = match ($request->data()['method']) {
+                'eth_getTransactionReceipt' => [
+                    'status' => '0x1',
+                    'blockNumber' => '0x10',
+                    'logs' => [[
+                        'address' => $contractAddress,
+                        'topics' => ['0x'.$documentHash],
+                        'data' => '0x',
+                    ]],
+                ],
+                'eth_call' => '0x'.str_repeat('0', 63).'1',
+                'eth_getBlockByNumber' => ['timestamp' => '0x6727a000'],
+                default => null,
+            };
+
+            return $request->url() === $rpcUrl && $result !== null
+                ? Http::response(['jsonrpc' => '2.0', 'id' => 1, 'result' => $result])
+                : Http::response(['error' => ['message' => 'Unexpected RPC request']], 400);
+        });
+
+        $inspection = app(SepoliaDocumentRegistry::class)->inspectTransaction(
+            '0x'.str_repeat('c', 64),
+            $documentHash,
+        );
+
+        $this->assertSame('confirmed', $inspection['state']);
+        $this->assertSame(16, $inspection['block_number']);
+        $this->assertSame($documentHash, $inspection['event_document_hash']);
+        Http::assertSentCount(3);
+    }
+
     public function test_it_signs_and_submits_a_record_document_transaction(): void
     {
         if (! extension_loaded('gmp')) {

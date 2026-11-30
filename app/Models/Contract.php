@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use Illuminate\Support\Carbon;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
@@ -45,6 +46,8 @@ class Contract extends Model
         'start_date',
         'end_date',
         'description',
+        'document_hash',
+        'document_snapshot',
     ];
 
     protected function casts(): array
@@ -57,7 +60,24 @@ class Contract extends Model
             'payment_due_date' => 'date',
             'waktu_acc' => 'datetime',
             'items' => 'array',
+            'document_snapshot' => 'array',
         ];
+    }
+
+    public static function filterStatuses(): array
+    {
+        return array_merge(self::STATUSES, ['scheduled']);
+    }
+
+    public function getDisplayStatusAttribute(): string
+    {
+        if ($this->status === 'approved'
+            && $this->start_date !== null
+            && $this->start_date->toDateString() > Carbon::now('Asia/Jakarta')->toDateString()) {
+            return 'scheduled';
+        }
+
+        return $this->status;
     }
 
     public function client(): BelongsTo

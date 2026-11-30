@@ -20,7 +20,7 @@
 
     <section class="welcome-row contract-form-heading">
         <div><h1>Pembayaran Kontrak</h1><p>{{ $contract->contract_code }} · {{ $contract->contract_name }}</p></div>
-        <x-status-badge :status="$contract->status" />
+        <x-status-badge :status="$contract->display_status" />
     </section>
 
     <div class="payment-page-grid">
@@ -31,7 +31,7 @@
             </div>
             <dl class="payment-summary-details">
                 <div><dt>Mitra bisnis</dt><dd>{{ $counterparty?->business_name ?: $counterparty?->user_name ?: '—' }}</dd></div>
-                <div><dt>Status kontrak</dt><dd><x-status-badge :status="$contract->status" /></dd></div>
+                <div><dt>Status kontrak</dt><dd><x-status-badge :status="$contract->display_status" /></dd></div>
                 <div><dt>Jadwal pembayaran</dt><dd><x-status-badge :status="$contract->payment_scheme ?: 'full_payment'" /></dd></div>
                 @if ($contract->payment_due_date)
                     <div><dt>Batas pembayaran</dt><dd data-format-date="{{ $contract->payment_due_date->format('Y-m-d') }}">{{ $contract->payment_due_date->translatedFormat('d F Y') }}</dd></div>
@@ -43,7 +43,7 @@
                 <div class="payment-existing-record">
                     <span>Pembayaran terakhir</span>
                     <x-status-badge :status="$payment->status" />
-                    <small><span>Pesanan</span> {{ $payment->order_id }} @if ($payment->paid_at)<span> · </span><span>Dibayar</span> <time data-format-date="{{ $payment->paid_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $payment->paid_at->format('d M Y H:i') }}</time>@endif</small>
+                    <small><span>Pesanan</span> {{ $payment->order_id }} @if ($payment->paid_at)<span> · </span><span>Dibayar</span> <time data-format-date="{{ $payment->paid_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $payment->paid_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i') }} WIB</time>@endif</small>
                 </div>
             @endif
 
@@ -63,11 +63,11 @@
                 @endif
                 @if ($payment?->status === 'pending')
                     <x-button href="{{ route('contracts.payment', $contract) }}" variant="secondary" class="payment-refresh">Perbarui status pembayaran</x-button>
-                    <a class="text-action" href="{{ route('contracts.show', $contract) }}">Kembali ke Kontrak</a>
+                    <x-button href="{{ route('contracts.show', $contract) }}" variant="ghost">Kembali ke Kontrak</x-button>
                 @endif
             @elseif (auth()->user()->role === 'vendor')
                 <x-alert type="info">Hanya Klien yang dapat memulai pembayaran. Anda dapat memeriksa status transaksi di sini.</x-alert>
-            @elseif ($payment?->status === 'paid' || $contract->status === 'paid')
+            @elseif ($payment?->status === 'paid')
                 <x-alert type="success">Pembayaran tercatat sebagai lunas.</x-alert>
                 <x-button href="{{ route('contracts.payment.result', $contract) }}" variant="primary" class="payment-submit">Buka hasil pembayaran</x-button>
                 <x-button href="{{ route('contracts.show', $contract) }}" variant="secondary" class="payment-refresh">Kembali ke Kontrak</x-button>
@@ -86,24 +86,26 @@
             <span class="payment-security-mark" aria-hidden="true">✓</span>
             <h2>Pembayaran aman</h2>
             <p>Detail pembayaran ditangani Midtrans. SEPAKAT tidak meminta data kartu, rekening, atau dompet digital pada halaman ini.</p>
-            <a href="{{ route('contracts.document', $contract) }}">Tinjau dokumen kontrak →</a>
-            <div class="payment-hash">
-                <strong>Hash SHA-256 kontrak</strong>
-                <small>{{ $documentHash }}</small>
-            </div>
-            <div class="payment-blockchain">
-                <strong>Sepolia</strong>
-                @if ($blockchainRecord && is_string($blockchainRecord->tx_hash) && preg_match('/^0x[a-fA-F0-9]{64}$/', $blockchainRecord->tx_hash) === 1)
-                    <small>Status: {{ \App\Support\StatusPresenter::label($blockchainRecord->status) }}</small>
-                    <small><a href="https://sepolia.etherscan.io/tx/{{ $blockchainRecord->tx_hash }}" target="_blank" rel="noopener noreferrer">{{ $blockchainRecord->tx_hash }}</a></small>
-                @elseif ($blockchainRecord && $blockchainRecord->status === 'failed')
-                    <small>Hash belum berhasil dicatat ke Sepolia. Pembayaran tetap tersimpan; periksa konfigurasi dan log aplikasi.</small>
-                @elseif ($blockchainRecord && $blockchainRecord->status === 'submitting')
-                    <small>Transaksi Sepolia sedang dikirim.</small>
-                @else
-                    <small>Belum ada hash transaksi yang tervalidasi.</small>
-                @endif
-            </div>
+            <a href="{{ route('contracts.document', $contract) }}">Lihat dokumen kontrak →</a>
+            @if (auth()->user()->role === 'client')
+                <div class="payment-hash">
+                    <strong>Hash SHA-256 kontrak</strong>
+                    <small>{{ $documentHash ?: 'Digest tersedia setelah pembayaran terverifikasi.' }}</small>
+                </div>
+                <div class="payment-blockchain">
+                    <strong>Sepolia</strong>
+                    @if ($blockchainRecord && is_string($blockchainRecord->tx_hash) && preg_match('/^0x[a-fA-F0-9]{64}$/', $blockchainRecord->tx_hash) === 1)
+                        <small>Status: {{ \App\Support\StatusPresenter::label($blockchainRecord->status) }}</small>
+                        <small><a href="https://sepolia.etherscan.io/tx/{{ $blockchainRecord->tx_hash }}" target="_blank" rel="noopener noreferrer">{{ $blockchainRecord->tx_hash }}</a></small>
+                    @elseif ($blockchainRecord && $blockchainRecord->status === 'failed')
+                        <small>Hash belum berhasil dicatat ke Sepolia. Pembayaran tetap tersimpan; periksa konfigurasi dan log aplikasi.</small>
+                    @elseif ($blockchainRecord && $blockchainRecord->status === 'submitting')
+                        <small>Transaksi Sepolia sedang dikirim.</small>
+                    @else
+                        <small>Belum ada hash transaksi yang tervalidasi.</small>
+                    @endif
+                </div>
+            @endif
         </aside>
     </div>
 @endsection

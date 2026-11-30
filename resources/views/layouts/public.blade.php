@@ -6,7 +6,7 @@
 <body class="public-layout">
     <header class="public-header">
         <a class="public-brand" href="{{ route('login') }}" aria-label="SEPAKAT">
-            <span class="brand-mark" aria-hidden="true">S</span>
+            <x-app-logo size="sm" />
             <span>{{ config('app.name', 'SEPAKAT') }}</span>
         </a>
         <nav class="public-nav" aria-label="{{ __('pages.public.navigation') }}">

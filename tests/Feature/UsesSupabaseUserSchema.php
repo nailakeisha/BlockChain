@@ -52,6 +52,8 @@ trait UsesSupabaseUserSchema
             $table->string('payment_scheme', 30)->default('full_payment');
             $table->date('payment_due_date')->nullable();
             $table->text('penalty_clause')->nullable();
+            $table->char('document_hash', 64)->nullable()->unique();
+            $table->json('document_snapshot')->nullable();
             $table->timestamps();
         });
         Schema::create('payments', function (Blueprint $table): void {

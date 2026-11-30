@@ -17,7 +17,7 @@ class VendorRoleTest extends TestCase
         $this->setUpSupabaseUserSchema();
     }
 
-    public function test_vendor_dashboard_contracts_payments_catalog_and_settings_are_vendor_scoped(): void
+    public function test_vendor_dashboard_contracts_payments_and_settings_are_vendor_scoped(): void
     {
         $client = User::factory()->create(['role' => 'client']);
         $vendor = User::factory()->create(['role' => 'vendor', 'business_name' => 'Toko Vendor']);
@@ -44,7 +44,6 @@ class VendorRoleTest extends TestCase
         $this->get(route('vendor.contracts.show', $contract))->assertOk()->assertSee('Kopi');
         $this->get(route('vendor.contracts.show', $otherContract))->assertNotFound();
         $this->get(route('vendor.payments'))->assertOk();
-        $this->get(route('vendor.catalog'))->assertOk();
         $this->get(route('vendor.settings'))->assertOk()->assertSee('Pengaturan Toko');
     }
 
@@ -80,41 +79,87 @@ class VendorRoleTest extends TestCase
         $this->assertSame('revision', $contract->fresh()->status);
     }
 
-    public function test_vendor_product_crud_is_owned_by_vendor(): void
+    public function test_vendor_approval_is_shared_by_detail_and_document_preview(): void
     {
+        $client = User::factory()->create();
         $vendor = User::factory()->create(['role' => 'vendor']);
-        $otherVendor = User::factory()->create(['role' => 'vendor']);
+        $contract = $client->contracts()->create([
+            'vendor_id' => $vendor->user_id,
+            'contract_code' => 'CT-APPROVED-PDF',
+            'contract_name' => 'Approved PDF Agreement',
+            'status' => 'pending_review',
+            'total_harga' => 100000,
+        ]);
 
-        $this->actingAs($vendor)->post(route('vendor.catalog.store'), [
-            'name' => 'Kopi Arabika',
-            'sku' => 'SKU-ARABIKA',
-            'category' => 'Minuman',
-            'unit_price' => 125000,
-            'stock' => 20,
-            'status' => 'active',
-        ])->assertRedirect();
+        $this->actingAs($vendor)
+            ->patch(route('vendor.contracts.status', $contract), [
+                'status' => 'approved',
+                'note' => 'Disetujui untuk dilanjutkan.',
+            ])
+            ->assertRedirect();
 
-        $product = \App\Models\Product::where('sku', 'SKU-ARABIKA')->firstOrFail();
-        $this->assertSame($vendor->user_id, $product->vendor_id);
+        $contract->refresh();
+        $this->assertSame('approved', $contract->status);
+        $this->assertNotNull($contract->waktu_acc);
+        $this->assertDatabaseHas('contract_status_logs', [
+            'contract_id' => $contract->contract_id,
+            'to_status' => 'approved',
+        ]);
 
-        $this->actingAs($vendor)->put(route('vendor.catalog.update', $product), [
-            'name' => 'Kopi Arabika Premium',
-            'sku' => 'SKU-ARABIKA',
-            'category' => 'Minuman',
-            'unit_price' => 130000,
-            'stock' => 15,
-            'status' => 'active',
-        ])->assertRedirect();
+        $this->actingAs($client)
+            ->get(route('contracts.document', $contract))
+            ->assertOk()
+            ->assertSee('Disetujui')
+            ->assertDontSee('Menunggu Persetujuan');
 
-        $this->actingAs($otherVendor)->put(route('vendor.catalog.update', $product), [
-            'name' => 'Dilarang',
-            'sku' => 'SKU-LAIN',
-            'category' => 'Lain',
-            'unit_price' => 1,
-            'stock' => 1,
-            'status' => 'active',
-        ])->assertForbidden();
-
-        $this->assertSame('Kopi Arabika Premium', $product->fresh()->name);
+        $this->actingAs($vendor)
+            ->get(route('vendor.contracts.show', $contract))
+            ->assertOk()
+            ->assertSee('Disetujui');
     }
+
+    public function test_vendor_rejection_is_shared_by_detail_and_document_preview(): void
+    {
+        $client = User::factory()->create();
+        $vendor = User::factory()->create(['role' => 'vendor']);
+        $contract = $client->contracts()->create([
+            'vendor_id' => $vendor->user_id,
+            'contract_code' => 'CT-REJECTED-PDF',
+            'contract_name' => 'Rejected PDF Agreement',
+            'status' => 'pending_review',
+            'total_harga' => 100000,
+        ]);
+
+        $this->actingAs($vendor)
+            ->patch(route('vendor.contracts.status', $contract), [
+                'status' => 'rejected',
+                'note' => 'Tidak sesuai ketentuan.',
+            ])
+            ->assertRedirect();
+
+        $this->actingAs($client)
+            ->get(route('contracts.document', $contract))
+            ->assertOk()
+            ->assertSee('Ditolak')
+            ->assertDontSee('Menunggu Persetujuan');
+    }
+
+    public function test_pending_vendor_decision_is_shown_before_review(): void
+    {
+        $client = User::factory()->create();
+        $vendor = User::factory()->create(['role' => 'vendor']);
+        $contract = $client->contracts()->create([
+            'vendor_id' => $vendor->user_id,
+            'contract_code' => 'CT-PENDING-PDF',
+            'contract_name' => 'Pending PDF Agreement',
+            'status' => 'pending_review',
+            'total_harga' => 100000,
+        ]);
+
+        $this->actingAs($client)
+            ->get(route('contracts.document', $contract))
+            ->assertOk()
+            ->assertSee('Menunggu Persetujuan');
+    }
+
 }

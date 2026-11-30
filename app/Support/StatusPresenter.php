@@ -14,6 +14,7 @@ final class StatusPresenter
         'revised' => ['label' => 'revised', 'color' => 'info-soft'],
         'approved' => ['label' => 'approved', 'color' => 'warning'],
         'awaiting_payment' => ['label' => 'waiting_payment', 'color' => 'warning'],
+        'scheduled' => ['label' => 'scheduled', 'color' => 'info'],
         'paid' => ['label' => 'paid', 'color' => 'success-soft'],
         'pending_blockchain' => ['label' => 'pending_blockchain', 'color' => 'purple'],
         'submitting' => ['label' => 'pending_blockchain', 'color' => 'purple'],
@@ -22,6 +23,7 @@ final class StatusPresenter
         'rejected' => ['label' => 'rejected', 'color' => 'danger'],
         'blockchain_failed' => ['label' => 'blockchain_failed', 'color' => 'danger'],
         'failed' => ['label' => 'failed', 'color' => 'danger'],
+        'mismatch' => ['label' => 'mismatch', 'color' => 'danger'],
         'pending' => ['label' => 'pending', 'color' => 'warning'],
         'confirmed' => ['label' => 'confirmed', 'color' => 'success-soft'],
         'verified' => ['label' => 'verified', 'color' => 'success-soft'],
@@ -33,7 +35,6 @@ final class StatusPresenter
         'out_of_stock' => ['label' => 'out_of_stock', 'color' => 'danger'],
         'client' => ['label' => 'client', 'color' => 'neutral'],
         'vendor' => ['label' => 'vendor', 'color' => 'neutral'],
-        'admin' => ['label' => 'admin', 'color' => 'neutral'],
         'full_payment' => ['label' => 'full_payment', 'color' => 'neutral'],
         'installment' => ['label' => 'installment', 'color' => 'neutral'],
     ];
@@ -48,5 +49,20 @@ final class StatusPresenter
     public static function color(string $status): string
     {
         return self::STATUSES[$status]['color'] ?? 'neutral';
+    }
+
+    public static function paymentLabel(?string $status): string
+    {
+        $key = match ($status) {
+            'paid' => 'payment_paid',
+            'pending' => 'payment_waiting',
+            'failed' => 'payment_failed',
+            'expired' => 'payment_expired',
+            'refunded' => 'payment_refunded',
+            'disputed' => 'payment_disputed',
+            default => 'payment_unpaid',
+        };
+
+        return __('status.'.$key);
     }
 }

@@ -12,10 +12,19 @@
         </div>
         <div class="contract-detail-actions">
             <x-button href="{{ route('contracts.document', $contract) }}" variant="secondary">{{ __('pages.contract_detail.preview') }}</x-button>
-            <x-button href="{{ route('contracts.payment', $contract) }}" variant="secondary">{{ __('pages.contract_detail.payment') }}</x-button>
-            <x-button href="{{ route('contracts.edit', $contract) }}" variant="primary">{{ __('pages.contract_detail.edit') }}</x-button>
+            @if(auth()->user()->role === 'client' && in_array($contract->status, ['approved', 'awaiting_payment', 'active', 'paid', 'completed'], true))
+                <x-button href="{{ route('contracts.payment', $contract) }}" variant="secondary">{{ __('pages.contract_detail.payment') }}</x-button>
+            @endif
+            @if($canEditContract)
+                <x-button href="{{ route('contracts.edit', $contract) }}" variant="primary">{{ __('pages.contract_detail.edit') }}</x-button>
+            @endif
         </div>
     </section>
+    @if ($hasVendorApproved)
+        <x-alert type="info">Vendor telah menyetujui kontrak ini. Isi kontrak tidak dapat diubah lagi.</x-alert>
+    @elseif ($isContractLocked)
+        <x-alert type="info">Dokumen kontrak telah dikunci dan tidak dapat diubah.</x-alert>
+    @endif
 
     <div class="contract-detail-grid">
         <section class="contract-form-card">
@@ -23,7 +32,17 @@
             <dl class="contract-details">
                 <div><dt>{{ __('pages.contract_detail.code') }}</dt><dd>{{ $contract->contract_code }}</dd></div>
                 <div><dt>{{ auth()->user()->role === 'vendor' ? __('pages.contract_detail.client') : __('pages.contract_detail.vendor') }}</dt><dd>{{ $counterparty?->business_name ?: $counterparty?->user_name }}</dd></div>
-                <div><dt>{{ __('pages.contract_detail.status') }}</dt><dd><x-status-badge :status="$contract->status" /></dd></div>
+                <div><dt>{{ __('pages.contract_detail.status') }}</dt><dd><x-status-badge :status="$contract->display_status" /></dd></div>
+                <div><dt>Status Pembayaran</dt><dd>{{ $paymentStatus }}</dd></div>
+                <div>
+                    <dt>Persetujuan Vendor</dt>
+                    <dd>
+                        {{ $vendorDecision['status'] === 'approved' ? 'Disetujui' : ($vendorDecision['status'] === 'rejected' ? 'Ditolak' : 'Menunggu Persetujuan') }}
+                        @if ($vendorDecision['at'])
+                            · {{ $vendorDecision['at']->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i') }} WIB
+                        @endif
+                    </dd>
+                </div>
                 <div><dt>{{ __('pages.contract_detail.total') }}</dt><dd data-format-currency="{{ $contract->total_harga }}">Rp {{ number_format($contract->total_harga, 0, ',', '.') }}</dd></div>
                 <div><dt>{{ __('pages.contract_detail.start_date') }}</dt><dd @if($contract->start_date) data-format-date="{{ $contract->start_date->format('Y-m-d') }}" @endif>{{ $contract->start_date?->translatedFormat('d F Y') ?? __('pages.contract_detail.not_set') }}</dd></div>
                 <div><dt>{{ __('pages.contract_detail.end_date') }}</dt><dd @if($contract->end_date) data-format-date="{{ $contract->end_date->format('Y-m-d') }}" @endif>{{ $contract->end_date?->translatedFormat('d F Y') ?? __('pages.contract_detail.not_set') }}</dd></div>
@@ -49,7 +68,7 @@
             @else
             <div class="payment-info-note">{{ __('pages.contract_detail.client_status_note') }}</div>
             @endif
-            <div class="contract-created-note"><span>{{ __('pages.contract_detail.created') }} </span><time data-format-date="{{ $contract->created_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $contract->created_at->translatedFormat('d F Y H:i') }}</time><span> · {{ __('pages.contract_detail.last_updated') }} </span><time data-format-date="{{ $contract->updated_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $contract->updated_at->translatedFormat('d F Y H:i') }}</time></div>
+            <div class="contract-created-note"><span>{{ __('pages.contract_detail.created') }} </span><time data-format-date="{{ $contract->created_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $contract->created_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i') }} WIB</time><span> · {{ __('pages.contract_detail.last_updated') }} </span><time data-format-date="{{ $contract->updated_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true">{{ $contract->updated_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i') }} WIB</time></div>
         </aside>
     </div>
 @endsection

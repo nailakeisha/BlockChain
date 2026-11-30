@@ -3,11 +3,10 @@
 namespace Tests\Feature;
 
 use App\Models\User;
-use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -50,8 +49,19 @@ class AuthTest extends TestCase
             ->assertSee('aria-label="Keluar"', false)
             ->assertDontSee('Create New Contract')
             ->assertSee('Riwayat Pembayaran')
-            ->assertSee('Verifikasi')
+            ->assertDontSee('topbar-icon-button')
             ->assertDontSee('Sign out');
+    }
+
+    public function test_password_reset_routes_and_login_link_are_removed_but_login_remains_available(): void
+    {
+        $this->get(route('login'))
+            ->assertOk()
+            ->assertDontSee('Lupa kata sandi')
+            ->assertSee('Masuk');
+
+        $this->get('/forgot-password')->assertNotFound();
+        $this->get('/reset-password/unavailable-token')->assertNotFound();
     }
 
     public function test_registration_form_places_password_confirmation_immediately_after_password(): void
@@ -96,7 +106,6 @@ class AuthTest extends TestCase
             'user_name' => 'Ayu Pratama',
             'user_email' => 'ayu@example.test',
             'business_name' => 'Kopi Senja',
-            'nib' => '1234567890123',
             'business_category' => 'Food and Beverage',
             'role' => 'client',
             'verification_status' => 'pending',
@@ -104,7 +113,8 @@ class AuthTest extends TestCase
         $user = User::where('user_email', 'ayu@example.test')->firstOrFail();
         $this->assertTrue(Hash::check('a-strong-password', $user->password));
         $this->assertNotNull($user->update_at);
-        Storage::disk('local')->assertExists($user->nib_document);
+        $this->assertNull($user->nib);
+        $this->assertNull($user->nib_document);
 
         $this->post(route('login.store'), [
             'user_email' => 'ayu@example.test',
@@ -116,7 +126,6 @@ class AuthTest extends TestCase
         $this->get(route('dashboard'))
             ->assertOk()
             ->assertSee('Selamat datang kembali, Ayu Pratama!');
-        $this->get(route('business.nib-document'))->assertOk();
     }
 
     public function test_a_registered_user_can_sign_in(): void
@@ -150,6 +159,40 @@ class AuthTest extends TestCase
         $this->assertAuthenticatedAs($user);
     }
 
+    public function test_client_and_vendor_login_dashboards_survive_contract_activation(): void
+    {
+        $client = User::factory()->create(['password' => 'a-strong-password']);
+        $vendor = User::factory()->create([
+            'role' => 'vendor',
+            'password' => 'a-strong-password',
+        ]);
+        $contract = $client->contracts()->create([
+            'contract_code' => 'CT-LOGIN-ACTIVATION',
+            'vendor_id' => $vendor->user_id,
+            'contract_name' => 'Kontrak Uji Aktivasi',
+            'total_harga' => 100000,
+            'status' => 'approved',
+            'start_date' => Carbon::now('Asia/Jakarta')->toDateString(),
+        ]);
+
+        $this->post(route('login.store'), [
+            'user_email' => $client->user_email,
+            'password' => 'a-strong-password',
+            'role' => 'client',
+        ])->assertRedirect(route('dashboard'));
+        $this->get(route('dashboard'))->assertOk();
+        $this->assertSame('active', $contract->fresh()->status);
+
+        $this->post(route('logout'))->assertRedirect(route('login'));
+        $this->post(route('login.store'), [
+            'user_email' => $vendor->user_email,
+            'password' => 'a-strong-password',
+            'role' => 'vendor',
+        ])->assertRedirect(route('vendor.dashboard'));
+        $this->get(route('vendor.dashboard'))->assertOk();
+        $this->assertSame('active', $contract->fresh()->status);
+    }
+
     public function test_login_rejects_a_role_that_does_not_match_the_account(): void
     {
         $user = User::factory()->create(['role' => 'vendor']);
@@ -166,7 +209,7 @@ class AuthTest extends TestCase
         $this->assertGuest();
     }
 
-    public function test_existing_admin_accounts_can_still_sign_in(): void
+    public function test_existing_admin_accounts_cannot_select_the_removed_admin_role(): void
     {
         $user = User::factory()->create(['role' => 'admin']);
 
@@ -174,9 +217,7 @@ class AuthTest extends TestCase
             'user_email' => $user->user_email,
             'password' => 'password',
             'role' => 'admin',
-        ])->assertRedirect(route('dashboard'));
-
-        $this->assertAuthenticatedAs($user);
+        ])->assertSessionHasErrors('role');
     }
 
     public function test_logout_invalidates_authentication_and_redirects_to_login(): void
@@ -214,6 +255,7 @@ class AuthTest extends TestCase
 
         $data = $this->validRegistrationData([
             'nib' => '9876543210123',
+            'role' => 'vendor',
         ]);
 
         $this->from(route('register'))
@@ -229,7 +271,7 @@ class AuthTest extends TestCase
         $this->from(route('register'))
             ->post(route('register.store'), $this->validRegistrationData([
                 'user_email' => 'not-an-email',
-                'role' => 'admin',
+                'role' => '',
                 'business_category' => '',
                 'password_confirmation' => 'a-different-password',
                 'nib' => '12345',
@@ -238,7 +280,6 @@ class AuthTest extends TestCase
             ->assertRedirect(route('register'))
             ->assertSessionHasErrors([
                 'user_email',
-                'role',
                 'business_category',
                 'password_confirmation',
                 'nib',
@@ -255,8 +296,8 @@ class AuthTest extends TestCase
         $otherUser = User::factory()->create();
 
         $this->actingAs($otherUser)
-            ->get(route('business.nib-document'))
-            ->assertNotFound();
+            ->get(route('business.profile'))
+            ->assertOk();
     }
 
     public function test_registration_rejects_a_nib_document_larger_than_five_megabytes(): void
@@ -265,38 +306,13 @@ class AuthTest extends TestCase
 
         $this->from(route('register'))
             ->post(route('register.store'), $this->validRegistrationData([
+                'role' => 'vendor',
                 'nib_document' => UploadedFile::fake()->create('nib.pdf', 5121, 'application/pdf'),
             ]))
             ->assertRedirect(route('register'))
             ->assertSessionHasErrors('nib_document');
 
         $this->assertDatabaseCount('users', 0);
-    }
-
-    public function test_password_reset_uses_the_laravel_password_broker(): void
-    {
-        Notification::fake();
-        $user = User::factory()->create();
-        $token = null;
-
-        $this->post(route('password.email'), ['email' => $user->user_email])
-            ->assertRedirect()
-            ->assertSessionHas('status');
-
-        Notification::assertSentTo($user, ResetPassword::class, function (ResetPassword $notification) use (&$token): bool {
-            $token = $notification->token;
-
-            return true;
-        });
-
-        $this->post(route('password.store'), [
-            'token' => $token,
-            'email' => $user->user_email,
-            'password' => 'replacement-password',
-            'password_confirmation' => 'replacement-password',
-        ])->assertRedirect(route('login'));
-
-        $this->assertTrue(Hash::check('replacement-password', $user->fresh()->password));
     }
 
     private function validRegistrationData(array $overrides = []): array

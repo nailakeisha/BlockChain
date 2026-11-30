@@ -53,7 +53,7 @@
                             <tr>
                                 <td><a class="table-contract-link" href="{{ route('contracts.show', $contract) }}">{{ $contract->contract_name }}</a><small>{{ $contract->contract_code }}</small></td>
                                 <td>{{ $counterparty?->business_name ?: $counterparty?->user_name }}</td>
-                                <td><x-status-badge :status="$contract->status" /></td>
+                                <td><x-status-badge :status="$contract->display_status" /></td>
                                 <td data-format-currency="{{ $contract->total_harga }}">Rp {{ number_format($contract->total_harga, 0, ',', '.') }}</td>
                                 <td @if($contract->start_date) data-format-date="{{ $contract->start_date->format('Y-m-d') }}" @endif>{{ $contract->start_date?->translatedFormat('d F Y') ?? '—' }}</td>
                             </tr>
@@ -96,7 +96,13 @@
             <section class="side-card vendors-card">
                 <div class="side-card-heading"><h2>{{ __('pages.dashboard.frequent_counterparties', ['label' => $counterpartyLabel]) }}</h2></div>
                 @forelse ($frequentVendors as $counterparty)
-                    <div class="vendor-row"><span class="vendor-avatar">{{ mb_strtoupper(mb_substr($counterparty->counterparty_name, 0, 1)) }}</span><span class="vendor-copy"><strong>{{ $counterparty->counterparty_name }}</strong><small>{{ __('pages.dashboard.contract_count', ['count' => $counterparty->contract_count]) }}</small></span></div>
+                    <div class="vendor-row">
+                        <span class="vendor-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($counterparty->counterparty_name, 0, 1)) }}</span>
+                        <span class="vendor-copy">
+                            <strong>{{ $counterparty->counterparty_name }}</strong>
+                            <small>{{ __('pages.dashboard.contract_count', ['count' => $counterparty->contract_count]) }}</small>
+                        </span>
+                    </div>
                 @empty
                     <div class="vendor-empty">{{ __('pages.dashboard.counterparty_empty') }}</div>
                 @endforelse

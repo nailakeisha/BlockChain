@@ -17,7 +17,7 @@
 
 <div class="dashboard-columns">
     <section class="activity-card">
-        <div class="card-heading"><h2>Kontrak Masuk</h2><a class="text-action" href="{{ route('vendor.contracts') }}">Lihat Semua</a></div>
+        <div class="card-heading"><h2>Kontrak Masuk</h2><x-button href="{{ route('vendor.contracts') }}" variant="ghost" size="sm">Lihat Semua</x-button></div>
         <div class="activity-table-wrap">
             <table class="activity-table"><thead><tr><th>Klien</th><th>Produk/SKU</th><th>Jumlah</th><th>Total Nilai</th><th>Aksi</th></tr></thead><tbody>
             @forelse($incomingContracts as $contract)
@@ -27,7 +27,7 @@
                     <td>{{ collect($items)->pluck('name')->filter()->join(', ') ?: '—' }}</td>
                     <td>{{ collect($items)->sum(fn ($item) => (float) ($item['quantity'] ?? 0)) ?: '—' }}</td>
                     <td>Rp {{ number_format((float) $contract->total_harga, 0, ',', '.') }}</td>
-                    <td><a class="table-action-link" href="{{ route('vendor.contracts.show', $contract) }}">Detail</a></td>
+                    <td><x-button href="{{ route('vendor.contracts.show', $contract) }}" variant="ghost" size="sm">Detail</x-button></td>
                 </tr>
             @empty
                 <tr><td colspan="5"><div class="empty-state"><strong>Belum ada kontrak masuk</strong><span>Kontrak yang diajukan klien akan tampil di sini.</span></div></td></tr>

@@ -1,9 +1,9 @@
 @extends('layouts.sepakat')
 
-@section('title', 'Edit Profil Pengguna - SEPAKAT')
+@section('title', 'Ubah Profil Pengguna - SEPAKAT')
 
 @section('content')
-    <section class="account-page-heading"><div><h1>Edit Profil Pengguna</h1><p>Perbarui nama dan email akun Anda.</p></div></section>
+    <section class="account-page-heading"><div><h1>Ubah Profil Pengguna</h1><p>Perbarui nama dan email akun Anda.</p></div></section>
 
     <form class="account-card account-edit-form narrow-account-form" method="POST" action="{{ route('profile.update') }}">
         @csrf

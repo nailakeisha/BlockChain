@@ -5,7 +5,7 @@
 </head>
 <body class="auth-page">
     <main class="auth-card auth-register-card">
-        <a class="auth-brand" href="{{ route('register') }}"><span class="brand-mark" aria-hidden="true">S</span> SEPAKAT</a>
+        <a class="auth-brand" href="{{ route('register') }}"><x-app-logo size="md" /> SEPAKAT</a>
         <h1>{{ __('pages.auth.register.title') }}</h1>
         <p>{{ __('pages.auth.register.description') }}</p>
         <form method="POST" action="{{ route('register.store') }}" class="auth-form register-form" enctype="multipart/form-data">
@@ -49,15 +49,15 @@
                 <input type="text" name="business_category" value="{{ old('business_category') }}" required maxlength="100" autocomplete="off">
                 @error('business_category')<small class="field-error">{{ $message }}</small>@enderror
             </label>
-            <label class="form-field">
+            <label class="form-field" data-role-vendor-field>
                 <span>{{ __('pages.auth.register.nib') }} <b>*</b></span>
-                <input type="text" name="nib" value="{{ old('nib') }}" required minlength="13" maxlength="13" pattern="[0-9]{13}" inputmode="numeric" autocomplete="off">
+                <input type="text" name="nib" value="{{ old('nib') }}" minlength="13" maxlength="13" pattern="[0-9]{13}" inputmode="numeric" autocomplete="off">
                 <small class="field-hint">{{ __('pages.auth.register.nib_help') }}</small>
                 @error('nib')<small class="field-error">{{ $message }}</small>@enderror
             </label>
-            <label class="form-field">
+            <label class="form-field" data-role-vendor-field>
                 <span>{{ __('pages.auth.register.nib_document') }} <b>*</b></span>
-                <input class="file-input" type="file" name="nib_document" required accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
+                <input class="file-input" type="file" name="nib_document" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png">
                 <small class="field-hint">{{ __('pages.auth.register.file_help') }}</small>
                 @error('nib_document')<small class="field-error">{{ $message }}</small>@enderror
             </label>

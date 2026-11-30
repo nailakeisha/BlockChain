@@ -70,11 +70,6 @@ class User extends Authenticatable
         ];
     }
 
-    public function getEmailForPasswordReset(): string
-    {
-        return $this->user_email;
-    }
-
     public function contracts(): HasMany
     {
         return match ($this->role) {

@@ -22,7 +22,7 @@
                             <td>{{ ucfirst($payment->provider) }}</td>
                             <td><x-status-badge :status="$payment->status" /></td>
                             <td data-format-currency="{{ (float) $payment->amount }}">{{ number_format((float) $payment->amount, 0, ',', '.') }}</td>
-                            <td @if($payment->paid_at) data-format-date="{{ $payment->paid_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true" @endif>{{ $payment->paid_at?->translatedFormat('d F Y H:i') ?? '—' }}</td>
+                            <td @if($payment->paid_at) data-format-date="{{ $payment->paid_at->toIso8601String() }}" data-format-date-kind="timestamp" data-format-date-time="true" @endif>{{ $payment->paid_at ? $payment->paid_at->timezone('Asia/Jakarta')->translatedFormat('j F Y, H:i').' WIB' : '—' }}</td>
                             <td><x-button href="{{ route('contracts.payment', $payment->contract) }}" variant="ghost" size="sm">Detail</x-button></td>
                         </tr>
                     @empty

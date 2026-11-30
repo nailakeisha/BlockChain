@@ -1,7 +1,6 @@
 <?php
 
 use App\Http\Controllers\AuthController;
-use App\Http\Controllers\BusinessDocumentController;
 use App\Http\Controllers\BusinessProfileController;
 use App\Http\Controllers\ContractController;
 use App\Http\Controllers\ContractDocumentController;
@@ -10,7 +9,6 @@ use App\Http\Controllers\PaymentController;
 use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\SettingsController;
 use App\Http\Controllers\VendorDirectoryController;
-use App\Http\Controllers\VerificationController;
 use App\Http\Controllers\VendorController;
 use Illuminate\Support\Facades\Route;
 
@@ -23,10 +21,6 @@ Route::middleware('guest')->group(function () {
     Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:5,1')->name('login.store');
     Route::get('/register', [AuthController::class, 'showRegistration'])->name('register');
     Route::post('/register', [AuthController::class, 'register'])->middleware('throttle:10,1')->name('register.store');
-    Route::get('/forgot-password', [AuthController::class, 'showForgotPassword'])->name('password.request');
-    Route::post('/forgot-password', [AuthController::class, 'sendResetLink'])->middleware('throttle:5,1')->name('password.email');
-    Route::get('/reset-password/{token}', [AuthController::class, 'showResetPassword'])->name('password.reset');
-    Route::post('/reset-password', [AuthController::class, 'resetPassword'])->middleware('throttle:5,1')->name('password.store');
 });
 
 Route::middleware('auth')->group(function () {
@@ -34,15 +28,12 @@ Route::middleware('auth')->group(function () {
     Route::post('/logout', [AuthController::class, 'logout'])->name('logout');
 
     Route::middleware('client')->group(function () {
-    Route::get('/business/nib-document', BusinessDocumentController::class)->name('business.nib-document');
     Route::get('/business-profile', [BusinessProfileController::class, 'show'])->name('business.profile');
     Route::get('/business-profile/edit', [BusinessProfileController::class, 'edit'])->name('business.profile.edit');
     Route::put('/business-profile', [BusinessProfileController::class, 'update'])->name('business.profile.update');
     Route::get('/profile', [ProfileController::class, 'show'])->name('profile.show');
     Route::get('/profile/edit', [ProfileController::class, 'edit'])->name('profile.edit');
     Route::put('/profile', [ProfileController::class, 'update'])->name('profile.update');
-    Route::get('/verification', [VerificationController::class, 'show'])->name('verification.show');
-    Route::post('/verification', [VerificationController::class, 'submit'])->name('verification.submit');
     Route::get('/settings', [SettingsController::class, 'show'])->name('settings.index');
 
     Route::get('/vendors', [VendorDirectoryController::class, 'index'])->name('vendors.index');
@@ -73,10 +64,6 @@ Route::middleware(['auth', 'vendor'])->prefix('vendor')->name('vendor.')->group(
     Route::get('/contracts/{contract}', [VendorController::class, 'contractShow'])->whereNumber('contract')->name('contracts.show');
     Route::patch('/contracts/{contract}/status', [VendorController::class, 'updateContractStatus'])->whereNumber('contract')->name('contracts.status');
     Route::get('/payments', [VendorController::class, 'payments'])->name('payments');
-    Route::get('/catalog', [VendorController::class, 'catalog'])->name('catalog');
-    Route::post('/catalog', [VendorController::class, 'storeProduct'])->name('catalog.store');
-    Route::put('/catalog/{product}', [VendorController::class, 'updateProduct'])->whereNumber('product')->name('catalog.update');
-    Route::delete('/catalog/{product}', [VendorController::class, 'deleteProduct'])->whereNumber('product')->name('catalog.delete');
     Route::get('/settings', [VendorController::class, 'settings'])->name('settings');
     Route::put('/settings', [VendorController::class, 'updateSettings'])->name('settings.update');
 });

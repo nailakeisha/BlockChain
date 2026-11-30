@@ -3,14 +3,13 @@
 namespace App\Http\Controllers;
 
 use App\Models\User;
-use Illuminate\Auth\Events\PasswordReset;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Support\Facades\Password;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\Rule;
 use Illuminate\View\View;
 use RuntimeException;
 use Throwable;
@@ -27,7 +26,7 @@ class AuthController extends Controller
         $credentials = $request->validate([
             'user_email' => ['required', 'email'],
             'password' => ['required', 'string'],
-            'role' => ['required', 'in:client,vendor,admin'],
+            'role' => ['required', 'in:client,vendor'],
         ]);
 
         if (! Auth::attempt($credentials)) {
@@ -60,9 +59,15 @@ class AuthController extends Controller
             'role' => ['required', 'in:client,vendor'],
             'business_name' => ['required', 'string', 'max:150'],
             'business_category' => ['required', 'string', 'max:100'],
-            'nib' => ['required', 'digits:13', 'unique:users,nib'],
+            'nib' => [
+                Rule::requiredIf($request->input('role') === 'vendor'),
+                'nullable',
+                'digits:13',
+                'unique:users,nib',
+            ],
             'nib_document' => [
-                'required',
+                Rule::requiredIf($request->input('role') === 'vendor'),
+                'nullable',
                 'file',
                 'mimetypes:application/pdf,image/jpeg,image/png',
                 'extensions:pdf,jpg,jpeg,png',
@@ -71,14 +76,16 @@ class AuthController extends Controller
             'business_address' => ['required', 'string', 'max:2000'],
         ]);
 
-        $document = $data['nib_document'];
+        $document = $data['role'] === 'vendor' ? ($data['nib_document'] ?? null) : null;
         unset($data['password_confirmation']);
         $documentPath = null;
 
         try {
-            $documentPath = $document->store('nib-documents', 'local');
-            if (! is_string($documentPath)) {
-                throw new RuntimeException('The NIB document could not be stored.');
+            if ($document instanceof \Illuminate\Http\UploadedFile) {
+                $documentPath = $document->store('nib-documents', 'local');
+                if (! is_string($documentPath)) {
+                    throw new RuntimeException('Dokumen NIB tidak dapat disimpan.');
+                }
             }
 
             $user = User::create([
@@ -87,7 +94,7 @@ class AuthController extends Controller
                 'password' => $data['password'],
                 'role' => $data['role'],
                 'business_name' => $data['business_name'],
-                'nib' => $data['nib'],
+                'nib' => $data['role'] === 'vendor' ? ($data['nib'] ?? null) : null,
                 'nib_document' => $documentPath,
                 'business_address' => $data['business_address'],
                 'business_category' => $data['business_category'],
@@ -104,57 +111,6 @@ class AuthController extends Controller
         }
 
         return redirect()->route('login')->with('status', 'Account created successfully. Please sign in.');
-    }
-
-    public function showForgotPassword(): View
-    {
-        return view('auth.forgot-password');
-    }
-
-    public function sendResetLink(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'email' => ['required', 'email:rfc'],
-        ]);
-        $status = Password::sendResetLink(['user_email' => $data['email']]);
-
-        return $status === Password::RESET_LINK_SENT
-            ? back()->with('status', __($status))
-            : back()->withErrors(['email' => __($status)]);
-    }
-
-    public function showResetPassword(Request $request, string $token): View
-    {
-        return view('auth.reset-password', [
-            'token' => $token,
-            'email' => $request->query('email', ''),
-        ]);
-    }
-
-    public function resetPassword(Request $request): RedirectResponse
-    {
-        $data = $request->validate([
-            'token' => ['required', 'string'],
-            'email' => ['required', 'email:rfc'],
-            'password' => ['required', 'string', 'min:8'],
-            'password_confirmation' => ['required', 'same:password'],
-        ]);
-        $credentials = [
-            'user_email' => $data['email'],
-            'token' => $data['token'],
-            'password' => $data['password'],
-            'password_confirmation' => $data['password_confirmation'],
-        ];
-        $status = Password::reset($credentials, function (User $user, string $password): void {
-            $user->forceFill([
-                'password' => $password,
-            ])->save();
-            event(new PasswordReset($user));
-        });
-
-        return $status === Password::PASSWORD_RESET
-            ? redirect()->route('login')->with('status', __($status))
-            : back()->withErrors(['email' => __($status)]);
     }
 
     public function logout(Request $request): RedirectResponse
